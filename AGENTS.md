@@ -13,8 +13,15 @@ Product: a working Docker demo of the professor's lakehouse diagram (paper 2310.
 
 docker compose --profile modern up -d --build
 docker compose --profile modern config                          # 17 services / 13 volumes
+docker compose --profile stream config                          # 12 services / 10 volumes (Kafka mode)
 docker compose --profile modern run --rm superset-bootstrap      # re-seed charts + dashboard (idempotent)
 docker compose exec -T spark spark-submit --master "local[2]" /workspace/jobs/ingest.py
+
+# Kafka stream path (five owner topics -> five Iceberg tables)
+docker compose --profile stream up -d --build kafka search-producer
+docker compose --profile stream exec spark spark-submit --master "local[2]" \
+  --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9 /workspace/jobs/kafka_to_iceberg.py
+
 docker compose --profile modern down -v --remove-orphans
 ```
 
@@ -33,10 +40,11 @@ UIs, all bound to localhost: Trino `:8080` (no auth), Superset `:8088` (`admin`/
 
 ## Layout
 
-- `docker-compose.yml`: 10 services / 9 volumes plain (ML core), 17 / 13 with `--profile modern`. Five services carry `profiles: ["modern"]`, so plain `up` omits them on purpose; the launcher passes the profile.
+- `docker-compose.yml`: 10 services / 9 volumes plain (ML core), 17 / 13 with `--profile modern`, 12 / 10 with `--profile stream` (the base services plus Kafka and the producer). Five services carry `profiles: ["modern"]` and two carry `profiles: ["stream"]`, so plain `up` omits them on purpose; the launcher passes `modern`.
 - `jobs/ingest.py`: two batches -> two Nessie commits (2,000 then 2,500 rows, asserted). `jobs/make_data.py` regenerates the CSVs; `state/ingest_summary.json` holds the last commit hashes.
 - Modern profile code: `conf/trino/` (`config/node/jvm.properties` + `catalog/{iceberg,postgresql}.properties`), `conf/superset/superset_config.py`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `setup/postgres_init.sql`, `setup/superset_bootstrap.py`.
 - Identity code: `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh` plus the `vault*` / `*-creds` services.
+- Stream profile: `jobs/produce_events.py` (synthetic change events for the five owners), `jobs/kafka_to_iceberg.py` (Spark micro-batch into five Iceberg tables), `Dockerfile.producer`, and the `kafka` + `search-producer` services. Kafka runs one broker in KRaft mode, no ZooKeeper, no Vault identity.
 - Docs: `README.md` (reference, has the screenshots), `START HERE.md` (setup), `Presentation_Script.md` (one section per slide), `MLflow_Exact_Stack_V2_Presentation.pptx` (9 slides, slide 5 is "the new four"), `STS&Vault.pptx` + `STS&Vault_Script.md`.
 
 ## Architecture
@@ -47,6 +55,8 @@ Pins: Spark 3.5.9, Iceberg 1.11.0, Nessie 0.109.0, MLflow 3.17.2, Superset 4.1.2
 
 ## Rules that will bite
 
+- The stream profile is a separate memory mode: Kafka adds ~0.45 GB and the Spark streaming driver another ~0.7 GB. Stop MLflow (`docker stop lakehouse-exact-mlflow-1`) before the stream job on this laptop. Kafka keeps its data in the `kafka-data` volume.
+- The Kafka connector comes from `--packages` at submit time, so the first run needs Maven and takes about a minute. The jars are cached in the container's Ivy cache afterwards. `spark-defaults.conf` is unchanged, so the notebook and `ingest.py` do not pay that cost.
 - `.bat` files must stay **CRLF + ASCII**; `.sh` files are mounted into Linux containers and must stay **LF**. `.gitattributes` enforces both. Check with Python byte counts, not `grep -c $'\r'`.
 - `depends_on` is load-bearing: `vault` -> `vault-init` -> `minio-provision` -> `*-creds` -> consumers. `vault-init` is the only container holding the root token and exits before any consumer starts.
 - Vault is **dev mode** (in-memory): `restart vault` empties it. `vault-init` restores each key from the `s3seed` volume instead of rotating, which keeps running MinIO users valid. Keys only rotate when `s3seed` is deleted, and then consumers must be recreated (`up -d --force-recreate nessie mlflow`).
@@ -96,6 +106,7 @@ Verification means running it. Checked on 2026-12-10 with `--profile modern` up:
 - The five one-shots exit 0; each AppRole reads only its own path (403 elsewhere or on write); each MinIO user reaches only its own bucket; `temp_creds_demo.sh` issues, proves scoping, revokes.
 - A second `up` duplicates neither users, datasets, charts nor the dashboard.
 - MLflow shows 2 runs (`rf-100` better, ~0.80 ROC AUC) and `@champion` on version 1.
+- Checked on 2026-12-12 with `--profile stream`: Kafka comes up healthy, the producer emits, the Spark job creates `sos_events`, `garage_events`, `booking_events`, `billing_events`, `subscription_events`, and Trino reads them (36 and 41 rows on the first check, growing). MLflow was stopped to make room for the streaming driver.
 
 Known-unverified, do not claim otherwise: the modern services have never been cold-started together from `down -v`; the browser check ran after a manual `superset-bootstrap`, not on fresh volumes; no 16 GB or clean machine has been tested.
 

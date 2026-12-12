@@ -187,6 +187,54 @@ docker compose --profile modern exec trino trino   --execute 'SELECT * FROM post
 The second query is the federated one: Postgres marts and Iceberg tables in the
 same statement, which is the point of putting Trino in front.
 
+### The Kafka stream (the search-path demo)
+
+The production drawing sends the change streams of five microservices into
+Kafka, then into Iceberg. `--profile stream` adds that shape without five real
+databases:
+
+```
+five owner topics -> Kafka (one broker, KRaft) -> Spark micro-batch -> five Iceberg tables
+```
+
+| Topic | Table | Owner in the drawing |
+|---|---|---|
+| `sos` | `sos_events` | SOS cases |
+| `garage` | `garage_events` | Garage CMS |
+| `booking` | `booking_events` | Booking |
+| `billing` | `billing_events` | Billing |
+| `subscription` | `subscription_events` | Subscription |
+
+`jobs/produce_events.py` plays the five owners. It is synthetic on purpose: it
+sends the same event shape that Debezium sends (`op`, `record_id`, `event_ts`,
+`payload`), so replacing the producer with Debezium changes nothing
+downstream.
+
+Start it:
+
+```bash
+docker compose --profile stream up -d --build kafka search-producer
+docker compose --profile stream exec spark spark-submit \
+  --master "local[2]" \
+  --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9 \
+  /workspace/jobs/kafka_to_iceberg.py
+```
+
+Each micro-batch is one Nessie commit, so the commit hash versions the event
+history the same way the notebook's `training_nessie_commit` versions the
+churn table.
+
+Check it:
+
+```bash
+docker compose --profile stream exec spark spark-sql \
+  -e 'SELECT source, count(*) FROM nessie.lakehouse.sos_events GROUP BY 1'
+```
+
+Kafka costs about 0.4 GB. It fits next to the base stack, not next to the full
+modern profile on this 8 GB laptop. In the drawing this row is the bottom-right
+`Data warehouse` path: events in, Iceberg out, Trino and reports on top.
+
 ### Optional: the AI assistant panel (beta)
 
 MLflow 3.17 ships an **Assistant** tab that can answer questions about the live

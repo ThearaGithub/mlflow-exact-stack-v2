@@ -175,6 +175,19 @@ If he asks, **“What are you actually building?”** say:
 
 If he asks whether the data is real: no, it is deterministic synthetic data. The point is the system and the traceability, not churn-prediction accuracy.
 
+## If he asks about the streaming path
+
+The production drawing has a second path: change events from the five services
+go through Kafka into Iceberg, then to Trino and reports. That path exists here
+as the `stream` profile. One Kafka broker receives five topics, `sos`,
+`garage`, `booking`, `billing` and `subscription`, and a Spark micro-batch job
+appends each topic to its own Iceberg table. Each batch is one Nessie commit, so
+the commit hash is a version of the event history, the same handle MLflow logs
+for a trained model. The producer is synthetic; the event shape is the one
+Debezium produces, so the real connector is a drop-in replacement. Be honest
+that Debezium, the five source databases and Elasticsearch are drawn but not
+run on this laptop: the memory does not allow it.
+
 ## One-line close
 
 > MLflow does not replace the lakehouse — it makes every model traceable to its data.

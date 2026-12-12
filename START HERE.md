@@ -131,6 +131,23 @@ wsl --shutdown
 Then restart Docker Desktop and run `Modern Demo.bat` again. If you only need the
 BI path, `docker stop lakehouse-exact-mlflow-1` frees about 1.4 GB.
 
+## 9. Optional: the Kafka change stream
+
+This follows the production drawing: events from the five owners go to Kafka,
+then into Iceberg. It is not part of the usual demo, and it does not run with
+the full modern profile on this laptop (too much memory).
+
+```powershell
+docker compose --profile stream up -d --build kafka search-producer
+docker compose --profile stream exec spark spark-submit --master "local[2]" --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9 /workspace/jobs/kafka_to_iceberg.py
+```
+
+Five tables appear in `lakehouse`: `sos_events`, `garage_events`,
+`booking_events`, `billing_events`, `subscription_events`. The producer prints
+one line per event; each 15-second batch is one Nessie commit.
+
+Watch the producer with `docker compose logs -f search-producer`.
+
 ## Stop / clean
 
 Stop and keep data:
