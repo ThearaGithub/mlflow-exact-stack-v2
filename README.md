@@ -462,14 +462,15 @@ MLflow Exact Stack V2/
 ├── START HERE.md               the one-page guide for everyone
 ├── Presentation_Script.md      readable speaker notes / talk track
 ├── Lakehouse_Explainer.png     one-image visual explainer
-├── MLflow_Exact_Stack_V2_Presentation.pptx   the 9-slide V2 deck
-├── STS&Vault.pptx              the 9-slide service-to-service follow-up deck
+├── MLflow_Exact_Stack_V2_Presentation.pptx   the 8-slide V2 deck
+├── STS&Vault.pptx              the 8-slide service-to-service follow-up deck
 ├── STS&Vault_Script.md         its speaker script, 5:00
 └── README.md
 ```
 
-The V2 deck lives in this folder; its speaker notes are the full talk track
-(no separate script). The Q&A slide is the prepared answer set.
+The V2 deck lives in this folder; `Presentation_Script.md` carries one section
+per slide, and the deck's speaker notes repeat it. The Q&A slide is the
+prepared answer set.
 
 ## Screenshots
 
