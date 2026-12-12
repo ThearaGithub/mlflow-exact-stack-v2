@@ -1,11 +1,11 @@
 {
   "table": "lakehouse.churn_features",
   "batch_1": {
-    "commit": "e19afd12f0f54be2e31a07183fa36c8db4a8e40305893bb913d0080cf7cd32cf",
+    "commit": "3703a2c9c9e6e9033c6943637043446b460c6f73b5689f77d10a3afccddbf72f",
     "rows": 2000
   },
   "batch_2": {
-    "commit": "59f3f1fd6dac3957b1ccc7af7d8b6d6cec7a5c6d12e635b429179d93df312ed4",
+    "commit": "4020e24803d5f28e48b3eeaf37251ff62464b89d27a2ae9888546a2e3c28dbcd",
     "rows": 2500
   }
 }
