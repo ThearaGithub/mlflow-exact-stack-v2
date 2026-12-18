@@ -580,6 +580,44 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Kafka Connect with the Debezium connectors bundled (PostgreSQL, MySQL and
+  # others). Register a connector at http://localhost:8083/connectors to capture
+  # a real database. Connector configs and offsets live in Kafka topics, so the
+  # worker needs no volume of its own. The Debezium envelope is not the flat
+  # event shape kafka_to_iceberg.py expects; see README.md.
+  kafka-connect:
+    profiles: ["stream"]
+    image: quay.io/debezium/connect:3.0.8.Final
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      # The Debezium entrypoint reads these bare names and maps the CONNECT_
+      # ones onto connect-distributed.properties.
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: lakehouse-connect
+      CONFIG_STORAGE_TOPIC: lakehouse-connect-configs
+      OFFSET_STORAGE_TOPIC: lakehouse-connect-offsets
+      STATUS_STORAGE_TOPIC: lakehouse-connect-statuses
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      REST_HOST_NAME: 0.0.0.0
+      ADVERTISED_HOST_NAME: kafka-connect
+      ADVERTISED_PORT: "8083"
+      HEAP_OPTS: -Xmx512m -Xms256m
+    ports:
+      - "${KAFKA_CONNECT_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/connectors > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
   # Synthetic change events for the five owners. Swap this for Debezium on the
   # real stores; the topics and the tables downstream stay the same.
   search-producer:

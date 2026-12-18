@@ -1,6 +1,6 @@
 # AGENTS.md - MLflow Exact Stack V2
 
-Scope: this repository only. `../MLflow PIP Only V1/` and `PP/Project Practicum I/` are separate deliverables with their own rules; do not carry Docker/Vault instructions out of here, or their conventions in.
+Scope: this repository only. It is a standalone deliverable; do not carry its Docker/Vault instructions into other projects or import their conventions here.
 
 Product: a working Docker demo of the professor's lakehouse diagram (paper 2310.08697), not a churn-prediction product. The churn CSVs are the test load that proves one Iceberg table serves a BI dashboard and trains a model, with MLflow binding each model to a Nessie commit. Verified on one 8 GB Windows laptop; anything untested is marked below.
 
@@ -15,12 +15,13 @@ There is no unit-test suite and no linter config. The Docker checks below are th
 
 docker compose --profile modern up -d --build
 docker compose --profile modern config                          # 17 services / 13 volumes
-docker compose --profile stream config                          # 12 services / 10 volumes (Kafka mode)
+docker compose --profile stream config                          # 13 services / 10 volumes (Kafka mode)
 docker compose --profile modern run --rm superset-bootstrap      # re-seed charts + dashboard (idempotent)
 docker compose exec -T spark spark-submit --master "local[2]" /workspace/jobs/ingest.py
 
 # Kafka stream path (five owner topics -> five Iceberg tables)
-docker compose --profile stream up -d --build kafka search-producer
+docker compose --profile stream up -d --build kafka kafka-connect search-producer
+curl http://localhost:8083/connector-plugins                   # Debezium is ready
 docker compose --profile stream exec spark spark-submit --master "local[2]" \
   --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9 /workspace/jobs/kafka_to_iceberg.py
 
@@ -40,26 +41,29 @@ The launcher decides whether to ingest with a different probe: `SELECT 1 FROM ic
 
 MLflow runs are **never** automatic: Jupyter -> `notebooks/lakehouse_mlflow.ipynb` -> Run All. A fresh stack has zero runs until someone clicks it.
 
-UIs, all bound to localhost: Trino `:8080` (no auth), Superset `:8088` (`admin`/`admin`), Airflow `:8085` (`admin`/`admin`), Streamlit `:8501`, Postgres `:5433` (`lakehouse`/`lakehouse`), MLflow `:5000`, Vault `:8200` (token `lakehouse-dev-root`), Jupyter `:8888`, MinIO `:9001` (`minioadmin`/`minioadmin`), Nessie `:19120`. Jupyter and MLflow have no auth; never publish these ports.
+UIs, all bound to localhost: Trino `:8080` (no auth), Superset `:8088` (`admin`/`admin`), Airflow `:8085` (`admin`/`admin`), Streamlit `:8501`, Postgres `:5433` (`lakehouse`/`lakehouse`), MLflow `:5000`, Vault `:8200` (token `lakehouse-dev-root`), Jupyter `:8888`, MinIO `:9001` (`minioadmin`/`minioadmin`), Nessie `:19120`, Kafka Connect REST `:8083` (stream profile only). Jupyter and MLflow have no auth; never publish these ports.
 
 ## Layout
 
-- `docker-compose.yml`: 10 services / 9 volumes plain (ML core), 17 / 13 with `--profile modern`, 12 / 10 with `--profile stream` (the base services plus Kafka and the producer). Five services carry `profiles: ["modern"]` and two carry `profiles: ["stream"]`, so plain `up` omits them on purpose; the launcher passes `modern`.
+- `docker-compose.yml`: 10 services / 9 volumes plain (ML core), 17 / 13 with `--profile modern`, 13 / 10 with `--profile stream` (the base services plus Kafka, Kafka Connect and the producer). Seven services carry `profiles: ["modern"]` (Trino, its creds sidecar, Postgres, Superset, `superset-bootstrap`, Airflow, Streamlit) and three carry `profiles: ["stream"]` (Kafka, `kafka-connect`, producer), so plain `up` omits them on purpose; the launcher passes `modern`. Combine both profiles only if memory allows, since `--profile stream` alone has no Trino.
 - `jobs/ingest.py`: two batches -> two Nessie commits (2,000 then 2,500 rows, asserted). `jobs/make_data.py` regenerates the CSVs; `state/ingest_summary.json` holds the last commit hashes. `Modern Demo.bat` runs it when `iceberg.lakehouse.churn_features` is missing, never when the table already exists, so a reset no longer leaves every Trino dashboard on an empty lakehouse.
-- Modern profile code: `conf/trino/` (`config/node/jvm.properties` + `catalog/{iceberg,postgresql}.properties`), `conf/superset/superset_config.py`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `setup/postgres_init.sql`, `setup/superset_bootstrap.py`.
+- Modern profile code: `conf/trino/` (`config.properties`, `jvm.config`, `node.properties`, `catalog/{iceberg,postgresql}.properties`), `conf/superset/superset_config.py`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `setup/postgres_init.sql`, `setup/superset_bootstrap.py`. `conf/spark-defaults.conf` is shared by `spark-submit` and the Jupyter PySpark session.
 - Identity code: `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh` plus the `vault*` / `*-creds` services.
-- Stream profile: `jobs/produce_events.py` (synthetic change events for the five owners), `jobs/kafka_to_iceberg.py` (Spark micro-batch into five Iceberg tables), `Dockerfile.producer`, and the `kafka` + `search-producer` services. Kafka runs one broker in KRaft mode, no ZooKeeper, no Vault identity.
-- Docs: `README.md` (reference, has the screenshots), `START HERE.md` (setup), `Presentation_Script.md` (one section per slide), `MLflow_Exact_Stack_V2_Presentation.pptx` (8 slides, slide 4 is "the new four"), `STS&Vault.pptx` + `STS&Vault_Script.md`. `1. Introduction to PRISM.pptx` is the paper intro, not part of the demo.
+- Stream profile: `jobs/produce_events.py` (synthetic change events for the five owners), `jobs/kafka_to_iceberg.py` (Spark micro-batch into five Iceberg tables), `Dockerfile.producer`, and the `kafka` + `kafka-connect` + `search-producer` services. Kafka runs one broker in KRaft mode, no ZooKeeper, no Vault identity. `kafka-connect` is `quay.io/debezium/connect:3.0.8.Final` (Debezium 3.0.8 bundles the Postgres/MySQL/Mongo connectors) with REST on `:8083`; it has no volume because connector state lives in Kafka topics.
+- MLflow assistant: `setup/enable_mlflow_assistant.py` is copied into the image and patches the loopback check at build time. It needs a host Ollama with the model pulled; it is a beta extra outside the demo path, and the patch fails the build on an MLflow version bump.
+- Docs: `README.md` (reference, has the screenshots and the optional assistant steps), `START HERE.md` (setup), `Presentation_Script.md` (one section per slide), `MLflow_Exact_Stack_V2_Presentation.pptx` (8 slides, slide 4 is "the new four"), `STS&Vault.pptx` + `STS&Vault_Script.md`, and the two target drawings `architecture-Microservices and source databases.drawio.png` + `architecture-Production architecture.drawio.png`. `1. Introduction to PRISM.pptx` is the paper intro, not part of the demo.
 
 ## Architecture
 
 CSV -> Spark ingest -> Parquet + Iceberg in MinIO -> Nessie commits -> the same table read by Trino (Superset, Streamlit, and Airflow writing Postgres marts) and by Spark (Jupyter -> MLflow). Vault gives each consumer its own AppRole, its own KV path and its own bucket-scoped MinIO key.
 
-Pins: Spark 3.5.9, Iceberg 1.11.0, Nessie 0.109.0, MLflow 3.17.2, Superset 4.1.2, Airflow 2.10.5, Vault 2.2.2, `postgres:16-alpine`, Trino 484 by digest, plus MinIO/aws-cli digests. The MLflow assistant patch is tied to 3.17.2 and fails the build on a version bump.
+Pins: Spark 3.5.9, Iceberg 1.11.0, Nessie 0.109.0, MLflow 3.17.2, Superset 4.1.2, Airflow 2.10.5 (`Dockerfile.airflow`; the README table's Airflow 3.x is stale), Vault 2.2.2, `postgres:16-alpine`, Trino 476 by digest (the README table says 479; trust the compose pin comment), Debezium Connect 3.0.8.Final (built on Kafka 3.9.0, matching the 3.9.1 broker), plus MinIO/aws-cli digests. The MLflow assistant patch is tied to 3.17.2 and fails the build on a version bump.
 
 ## Rules that will bite
 
 - The stream profile is a separate memory mode: Kafka adds ~0.45 GB and the Spark streaming driver another ~0.7 GB. Stop MLflow (`docker stop lakehouse-exact-mlflow-1`) before the stream job on this laptop. Kafka keeps its data in the `kafka-data` volume.
+- `kafka_to_iceberg.py` runs in the foreground (`awaitTermination`) and commits every 15 seconds; it does not exit on its own. Stop it with Ctrl+C. Progress is checkpointed under `/workspace/state/checkpoints/kafka_to_iceberg` (that path is gitignored), so a restart resumes rather than replaying. Trino is not in the stream profile, so reading the event tables needs the modern profile too.
+- Debezium's entrypoint overrides several `CONNECT_` vars from bare ones: set `BOOTSTRAP_SERVERS`, `GROUP_ID`, `CONFIG_STORAGE_TOPIC`, `OFFSET_STORAGE_TOPIC`, `STATUS_STORAGE_TOPIC`, `REST_HOST_NAME`, `ADVERTISED_HOST_NAME`, `HEAP_OPTS` bare, and replication factors as `CONNECT_*_REPLICATION_FACTOR=1` (the single broker rejects the default 3). Default Debezium topics are `<topic.prefix>.<schema>.<table>`, not the five bare owner names, so route them with RegexRouter or change `SOURCES`. `kafka_to_iceberg.py` normalizes both shapes: `source` from the Kafka topic, Debezium `c`/`u`/`d`/`r` mapped to `I`/`U`/`D`/`I`, `record_id` from `record_id`/`id`/`_id` in `after` then `before` then the Kafka key, `payload` from `after` then `before` (MongoDB `after` is a JSON string; its deletes have null `before` and `after` so payload is null and `record_id` comes from key `{"id":"..."}`), `event_ts` from `ts_ms`, and `event_id` from `topic-partition-offset`; the flat producer fields still take precedence. MySQL emits DDL events with no `op`, so they are filtered out. MongoDB needs a replica set, `mongodb.connection.string` with `?replicaSet=rs0`, `database.include.list` and `collection.include.list`, and no schema history topic. All five owner topics must exist before the Spark job starts, because the Kafka source fails with `UnknownTopicOrPartitionException` if any subscribed topic is missing; starting `search-producer` once creates them.
 - The Kafka connector comes from `--packages` at submit time, so the first run needs Maven and takes about a minute. The jars are cached in the container's Ivy cache afterwards. `spark-defaults.conf` is unchanged, so the notebook and `ingest.py` do not pay that cost.
 - `.bat` files must stay **CRLF + ASCII**; `.sh` files are mounted into Linux containers and must stay **LF**. `.gitattributes` enforces both. Check with Python byte counts, not `grep -c $'\r'`.
 - `depends_on` is load-bearing: `vault` -> `vault-init` -> `minio-provision` -> `*-creds` -> consumers. `vault-init` is the only container holding the root token and exits before any consumer starts.
@@ -67,13 +71,13 @@ Pins: Spark 3.5.9, Iceberg 1.11.0, Nessie 0.109.0, MLflow 3.17.2, Superset 4.1.2
 - KV v2 policy paths are resolved relative to the mount (`secret/data/<path>`). A doubled `secret/data/secret/...` once rendered **empty** keys while the sidecar still exited 0; `vault_fetch.sh` now aborts on an empty read.
 - Nessie needs dotted Quarkus properties through `env "nessie.catalog.secrets.access-key.name=..."` because a shell cannot export dotted names. In compose, shell variables need `$$VAR` or Compose interpolates first.
 - MinIO refuses a service-account expiry under 15 minutes (`invalid service account expiration`); `temp_creds_demo.sh` defaults to 20.
-- Memory tuning is deliberate: Spark driver 768 MB, Nessie 512 MB heap + 32 MB cache, MLflow `--workers=1`, Trino 1 GB heap, WSL capped at 6 GB. MLflow is the heaviest container (about 1.7 GB with the modern profile up); stop it when only the BI path is needed.
+- Memory tuning is deliberate: Spark driver 768 MB, Nessie 512 MB heap + 32 MB cache, MLflow `--workers=1`, Trino heap 1100 MB (`conf/trino/jvm.config`), Kafka heap 384 MB, Kafka Connect heap 512 MB (`HEAP_OPTS`), WSL capped at 6 GB. MLflow is the heaviest container (about 1.7 GB with the modern profile up); stop it when only the BI path is needed.
 - MLflow tracking store is `sqlite:///mlflow.db` inside the container's `/mlflow`, artifacts go to the `mlflow` bucket, champion is `models:/churn_classifier@champion`. V2 logs `training_nessie_commit`; V1 used `training_snapshot_id` - never cross-copy.
 - On Git Bash, prefix `MSYS_NO_PATHCONV=1` for `docker exec`/`cp` with container paths (`/workspace/...`, `/temp-creds-demo.sh`). `findstr /x` never matches `docker compose ps` output; use plain `findstr <name>`.
 
 ## Modern profile traps
 
-- Trino 2.x images look for `/usr/lib/trino/etc`, not `/etc/trino`; the bind mount must point there or it restart-loops with `etc directory is missing`.
+- The Trino image looks for `/usr/lib/trino/etc`, not `/etc/trino`; the bind mount must point there or it restart-loops with `etc directory is missing`.
 - Trino reads Iceberg through Nessie at `http://nessie:19120/iceberg` with `iceberg.catalog.type=rest` and `fs.native-s3.enabled=true`; the S3 pair arrives as `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` from its own sidecar, and `trino-svc` is **read-only** on `warehouse`.
 - Superset lives at `/app/superset` in the image. Mount the config at `/app/pythonpath/superset_config.py`; mounting anything over `/app` hides the package and every command dies with `No module named 'superset'`.
 - Charts must be `viz_type: "dist_bar"`. Plain `"bar"` in 4.1 is the legacy *time-series* bar and fails at render time ("Datetime column not provided"); `"echarts_timeseries_bar"` also needs a temporal x-axis, and `contract` is categorical.
@@ -114,12 +118,15 @@ Verification means running it. Checked on 2026-12-10 with `--profile modern` up:
 - Airflow `airflow dags test churn_marts` loads 3/4/3 rows; `/health` is 200 and `/` redirects. After the 2026-12-12 fix a cookie issued before `docker compose restart airflow` still logs in.
 - Streamlit `/_stcore/health` answers 200 and its own Trino connection returns 2500 rows.
 - Nessie `main` matches `state/ingest_summary.json` after ingestion.
-- The five one-shots exit 0; each AppRole reads only its own path (403 elsewhere or on write); each MinIO user reaches only its own bucket; `temp_creds_demo.sh` issues, proves scoping, revokes.
+- The five Vault/identity one-shots (`vault-init`, `minio-provision`, `nessie-creds`, `mlflow-creds`, `trino-creds`) exit 0; each AppRole reads only its own path (403 elsewhere or on write); each MinIO user reaches only its own bucket; `temp_creds_demo.sh` issues, proves scoping, revokes.
 - A second `up` duplicates neither users, datasets, charts nor the dashboard.
 - MLflow shows 2 runs (`rf-100` better, ~0.80 ROC AUC) and `@champion` on version 1.
 - Checked on 2026-12-12 with `--profile stream`: Kafka comes up healthy, the producer emits, the Spark job creates `sos_events`, `garage_events`, `booking_events`, `billing_events`, `subscription_events`, and Trino reads them (36 and 41 rows on the first check, growing). MLflow was stopped to make room for the streaming driver.
+- 2026-12-16: `docker compose --profile stream config` passes with the `kafka-connect` service (13 services / 10 volumes). `kafka` + `kafka-connect` come up healthy; `GET http://localhost:8083/connector-plugins` returns `MySqlConnector` and `PostgresConnector`; `GET /connectors` returns `[]`.
+- 2026-12-16 end-to-end Debezium test: temporary `postgres:16-alpine` container `source-postgres` with `wal_level=logical` on the Compose network; registered `sos-postgres` (PostgresConnector, `pgoutput`, `public.cases`, RegexRouter to topic `sos`); connector and task `RUNNING`; snapshot `r`, insert `c`, update `u`, delete `d` and a later live insert all arrived in `sos` and were written by `kafka_to_iceberg.py` to `nessie.lakehouse.sos_events`. Trino returned 5 rows with `op` values `I`, `U` and `D`, record ids `1`, `2` and `3`, JSON payloads, and event ids `sos-0-0`, `sos-0-1`, `sos-0-2`, `sos-0-3` and `sos-0-5`. MLflow was stopped and restarted; temp Postgres, connector and stream containers were removed afterwards. The job first failed with `UnknownTopicOrPartitionException` because only `sos` existed; creating the other four topics fixed it (so the docs now state all five must exist).
+- 2026-12-16 MySQL and MongoDB end-to-end tests: temporary `mysql:8.0` (`source-mysql`, server id 1, ROW binlog, FULL row image, `sos.cases`) with connector `garage-mysql` (`MySqlConnector`, RegexRouter to `garage`) and temporary `mongo:7.0` (`source-mongo`, replica set `rs0`, `sos.cases`) with connector `booking-mongo` (`MongoDbConnector`, RegexRouter to `booking`), both `RUNNING` alongside each other. Snapshot, insert, update, delete and a later live insert were written by `kafka_to_iceberg.py` to `nessie.lakehouse.garage_events` and `booking_events`, 5 rows each, read back through Trino. MySQL DDL events were dropped by the `op` filter. MongoDB delete came back with null payload and `record_id` `2` recovered from the key `{"id":"2"}`, which is why the key fallback and nested `_id` lookup were added to the job before this run. Connectors and temporary databases, Kafka and Kafka Connect containers were removed; MLflow and Airflow were restarted; modern profile left running.
 
-Known-unverified, do not claim otherwise: the modern services have never been cold-started together from `down -v`; the browser check ran after a manual `superset-bootstrap`, not on fresh volumes; no 16 GB or clean machine has been tested; the trimmed 8-slide deck was checked by reading its text, never opened in PowerPoint.
+Known-unverified, do not claim otherwise: the modern services have never been cold-started together from `down -v`; the browser check ran after a manual `superset-bootstrap`, not on fresh volumes; no 16 GB or clean machine has been tested; the trimmed 8-slide deck was checked by reading its text, never opened in PowerPoint; Debezium was tested only with temporary PostgreSQL, MySQL and MongoDB databases, one table each, routed to `sos`, `garage` and `booking`; `billing` and `subscription` connectors, multiple tables per database, and MySQL/MongoDB authentication, SSL or production security were not tested.
 
 Behaviour changes must update `README.md`, `START HERE.md`, `Presentation_Script.md` and this file together. `STS&Vault_Script.md` is pinned to `temp_creds_demo.sh`: change both or neither.
 

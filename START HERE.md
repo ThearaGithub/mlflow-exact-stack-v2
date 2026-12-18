@@ -151,6 +151,14 @@ one line per event; each 15-second batch is one Nessie commit.
 
 Watch the producer with `docker compose logs -f search-producer`.
 
+The same profile includes a Kafka Connect worker with Debezium connectors for a
+real database (`docker compose --profile stream up -d --build kafka kafka-connect`).
+Its REST API is at <http://localhost:8083>; see README.md for PostgreSQL, MySQL
+and MongoDB connector examples. The Spark job accepts both the synthetic event
+and the Debezium envelope, including MongoDB's JSON-string documents and key
+fallback, and all five owner topics must exist before it starts (the producer
+creates them). No source database is started by this repo.
+
 ## Stop / clean
 
 Stop and keep data:

@@ -96,6 +96,7 @@ load, and Superset needs a metadata store. One container, two databases
 | Dashboards | **Superset** in the browser, 4 charts | 4.1.2 |
 | Scheduled ETL | **Airflow**, hourly Iceberg to Postgres marts | 3.x |
 | Ad-hoc UI | **Streamlit** over the same Trino tables | 8501 |
+| Change capture (stream profile) | **Kafka** + **Kafka Connect** with Debezium connectors | Kafka 3.9.1, Debezium 3.0.8 |
 
 ### Vault: each service logs in as itself
 
@@ -206,9 +207,9 @@ five owner topics -> Kafka (one broker, KRaft) -> Spark micro-batch -> five Iceb
 | `subscription` | `subscription_events` | Subscription |
 
 `jobs/produce_events.py` plays the five owners. It is synthetic on purpose: it
-sends the same event shape that Debezium sends (`op`, `record_id`, `event_ts`,
-`payload`), so replacing the producer with Debezium changes nothing
-downstream.
+sends a flat event (`event_id`, `source`, `op`, `record_id`, `event_ts`,
+`payload`). The Spark job also accepts the Debezium envelope, so a real
+connector can replace the producer on a topic.
 
 Start it:
 
@@ -231,9 +232,91 @@ docker compose --profile stream exec spark spark-sql \
   -e 'SELECT source, count(*) FROM nessie.lakehouse.sos_events GROUP BY 1'
 ```
 
-Kafka costs about 0.4 GB. It fits next to the base stack, not next to the full
-modern profile on this 8 GB laptop. In the drawing this row is the bottom-right
-`Data warehouse` path: events in, Iceberg out, Trino and reports on top.
+### Kafka Connect with Debezium
+
+The `stream` profile also includes one Kafka Connect worker with the Debezium
+3.0.8 connectors bundled (PostgreSQL, MySQL, MongoDB and others). Start it with
+the broker:
+
+```bash
+docker compose --profile stream up -d --build kafka kafka-connect
+curl http://localhost:8083/connector-plugins
+```
+
+The REST API is on `http://localhost:8083` (`KAFKA_CONNECT_PORT` changes the host
+port). Connector configs, offsets and status live in Kafka topics, so the worker
+needs no volume of its own. Its heap is capped at 512 MB for this laptop.
+
+To capture a real PostgreSQL database, enable logical decoding on it
+(`wal_level=logical`, a replication user with the right grants, `pgoutput`),
+then register a connector. Example for one owner database with one table:
+
+```bash
+curl -X POST -H 'Content-Type: application/json' \
+  http://localhost:8083/connectors -d '{
+    "name": "sos-postgres",
+    "config": {
+      "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+      "database.hostname": "host.docker.internal",
+      "database.port": "5432",
+      "database.user": "debezium",
+      "database.password": "debezium",
+      "database.dbname": "sos",
+      "topic.prefix": "sos",
+      "table.include.list": "public.cases",
+      "plugin.name": "pgoutput",
+      "schema.history.internal.kafka.bootstrap.servers": "kafka:9092",
+      "schema.history.internal.kafka.topic": "schema-changes.sos",
+      "transforms": "route",
+      "transforms.route.type": "org.apache.kafka.connect.transforms.RegexRouter",
+      "transforms.route.regex": ".*",
+      "transforms.route.replacement": "sos"
+    }
+  }'
+```
+
+The route transform puts events on the `sos` topic the Spark job already reads;
+use the matching topic name (`garage`, `booking`, `billing`, `subscription`)
+for each owner. Replace `host.docker.internal` with the database hostname
+reachable from the Compose network.
+
+MySQL uses `io.debezium.connector.mysql.MySqlConnector` with the same shape. The
+database needs binary logging in row mode (`--server-id=1 --log-bin=mysql-bin
+--binlog-format=ROW --binlog-row-image=FULL`) and a user with `SELECT, RELOAD,
+SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT`. Replace the Postgres
+keys with `database.hostname`, `database.port` (3306), `database.user`,
+`database.password`, `database.include.list`, `table.include.list`,
+`topic.prefix` and `schema.history.internal.kafka.bootstrap.servers` /
+`schema.history.internal.kafka.topic`. MySQL also emits DDL events on the topic;
+they have no `op`, so the Spark job filters them out.
+
+MongoDB uses `io.debezium.connector.mongodb.MongoDbConnector`. The source must be
+a replica set (`--replSet rs0` and `rs.initiate` for a single node). The
+connection is set with `mongodb.connection.string`
+(`mongodb://source-mongo:27017/?replicaSet=rs0`), and capture is scoped with
+`database.include.list` and `collection.include.list` (`sos` and `sos.cases`
+in the test). There is no schema history topic for MongoDB.
+
+The Spark job subscribes to all five topics, so all five must exist before the
+job starts. Starting `search-producer` once creates them; stop it afterwards if
+only Debezium should feed the lakehouse. If any subscribed topic is missing, the
+Kafka source fails at startup with `UnknownTopicOrPartitionException`.
+
+`kafka_to_iceberg.py` accepts both event shapes. For Debezium events it derives
+`source` from the Kafka topic, maps `c`/`u`/`d`/`r` to `I`/`U`/`D`/`I`, takes
+`record_id` from `record_id`, `id` or `_id` in `after` then `before`, then from
+the Kafka message key (`id`, `record_id`, `_id`), `payload` from `after` or
+`before` JSON, `event_ts` from `ts_ms`, and `event_id` from
+`topic-partition-offset` when `event_id` is absent. MongoDB events carry the
+document as a JSON string in `after`, and a MongoDB delete has both `before` and
+`after` null, so the delete payload stays null and `record_id` comes from the
+key. The route transform is still required so events land on the bare owner
+topic names.
+
+Kafka costs about 0.4 GB and the Connect worker about 0.5 GB. They fit next to
+the base stack, not next to the full modern profile on this 8 GB laptop. In the
+drawing this row is the bottom-right `Data warehouse` path: events in, Iceberg
+out, Trino and reports on top.
 
 ### Optional: the AI assistant panel (beta)
 

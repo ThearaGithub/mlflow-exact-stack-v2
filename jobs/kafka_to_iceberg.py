@@ -14,24 +14,19 @@ fetches once and caches):
 """
 
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, from_json
-from pyspark.sql.types import StringType, StructField, StructType
+from pyspark.sql.functions import (
+    coalesce,
+    col,
+    concat_ws,
+    from_unixtime,
+    get_json_object,
+    when,
+)
 
 BOOTSTRAP = "kafka:9092"
 SOURCES = ["sos", "garage", "booking", "billing", "subscription"]
 CHECKPOINT = "/workspace/state/checkpoints/kafka_to_iceberg"
 TRIGGER = "15 seconds"
-
-EVENT_SCHEMA = StructType(
-    [
-        StructField("event_id", StringType()),
-        StructField("source", StringType()),
-        StructField("op", StringType()),
-        StructField("record_id", StringType()),
-        StructField("event_ts", StringType()),
-        StructField("payload", StringType()),
-    ]
-)
 
 
 def table_for(source: str) -> str:
@@ -85,18 +80,62 @@ def main() -> None:
         .load()
     )
 
+    value = col("value").cast("string")
+    key = col("key").cast("string")
+    after = get_json_object(value, "$.after")
+    before = get_json_object(value, "$.before")
+    flat_op = get_json_object(value, "$.op")
+    flat_ts = get_json_object(value, "$.event_ts")
+    ts_ms = get_json_object(value, "$.ts_ms").cast("long")
+
+    event_id = coalesce(
+        get_json_object(value, "$.event_id"),
+        concat_ws(
+            "-",
+            col("topic"),
+            col("partition").cast("string"),
+            col("offset").cast("string"),
+        ),
+    )
+    op = (
+        when(flat_op == "c", "I")
+        .when(flat_op == "u", "U")
+        .when(flat_op == "d", "D")
+        .when(flat_op == "r", "I")
+        .otherwise(flat_op)
+    )
+    record_id = coalesce(
+        get_json_object(value, "$.record_id"),
+        get_json_object(after, "$.record_id"),
+        get_json_object(before, "$.record_id"),
+        get_json_object(after, "$.id"),
+        get_json_object(before, "$.id"),
+        get_json_object(after, "$._id"),
+        get_json_object(before, "$._id"),
+        get_json_object(key, "$.id"),
+        get_json_object(key, "$.record_id"),
+        get_json_object(key, "$._id"),
+    )
+    payload = coalesce(
+        get_json_object(value, "$.payload"),
+        after,
+        before,
+    )
+    event_ts = (
+        when(flat_ts.isNotNull(), flat_ts.cast("timestamp"))
+        .otherwise(from_unixtime((ts_ms / 1000).cast("long")).cast("timestamp"))
+    )
+
     events = (
-        raw.select(from_json(col("value").cast("string"), EVENT_SCHEMA).alias("json"))
-        .filter(col("json.event_id").isNotNull())
-        .select(
-            "json.event_id",
-            "json.source",
-            "json.op",
-            "json.record_id",
-            "json.event_ts",
-            "json.payload",
+        raw.select(
+            event_id.alias("event_id"),
+            col("topic").alias("source"),
+            op.alias("op"),
+            record_id.alias("record_id"),
+            event_ts.alias("event_ts"),
+            payload.alias("payload"),
         )
-        .withColumn("event_ts", col("event_ts").cast("timestamp"))
+        .filter(col("op").isNotNull() & col("event_id").isNotNull())
     )
 
     query = (

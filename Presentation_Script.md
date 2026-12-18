@@ -173,10 +173,12 @@ as the `stream` profile. One Kafka broker receives five topics, `sos`,
 `garage`, `booking`, `billing` and `subscription`, and a Spark micro-batch job
 appends each topic to its own Iceberg table. Each batch is one Nessie commit, so
 the commit hash is a version of the event history, the same handle MLflow logs
-for a trained model. The producer is synthetic; the event shape is the one
-Debezium produces, so the real connector is a drop-in replacement. Be honest
-that Debezium, the five source databases and Elasticsearch are drawn but not
-run on this laptop: the memory does not allow it.
+for a trained model. The producer is synthetic. The stream profile also
+includes a Kafka Connect worker with Debezium connectors for a real database,
+with the REST API on port 8083, and the Spark job normalizes both the synthetic
+event and the Debezium envelope before writing to Iceberg. It was tested with
+temporary PostgreSQL, MySQL and MongoDB sources. Be honest that the five source
+databases and Elasticsearch are drawn but not run by this repo on this laptop.
 
 ## One-line close
 
