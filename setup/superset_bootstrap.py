@@ -181,6 +181,24 @@ def ensure_chart(token, name, dataset_id, params):
     return body["id"]
 
 
+def postgres_mart_ready(table="mart_churn_by_contract"):
+    """True when the Airflow DAG has already created the mart table."""
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(POSTGRES_URI)
+    try:
+        with engine.connect() as connection:
+            found = connection.execute(
+                text("SELECT to_regclass(:name)"), {"name": f"public.{table}"}
+            ).scalar()
+        return found is not None
+    except Exception as error:
+        print(f"mart table check failed ({error}); skipping the mart chart")
+        return False
+    finally:
+        engine.dispose()
+
+
 MART_CHURN_RATE = {
     "expressionType": "SIMPLE",
     "column": {"column_name": "churn_rate", "type": "NUMERIC"},
@@ -279,24 +297,34 @@ def main() -> int:
     dataset_id = ensure_dataset(token, trino_id, "churn_overview")
     print(f"dataset: churn_overview -> id {dataset_id}")
 
-    # The mart Airflow writes. A physical table, because the DAG already did the
-    # aggregation; the dashboard is proof the ETL ran.
-    mart_id = ensure_dataset(
-        token, postgres_id, "mart_churn_by_contract", sql=None, schema="public"
-    )
-    print(f"dataset: mart_churn_by_contract -> id {mart_id}")
-
     charts = [
         ensure_chart(token, "Churn rate by contract", dataset_id, bar_params("Churn rate by contract", "contract")),
         ensure_chart(token, "Churn rate by tenure group", dataset_id, bar_params("Churn rate by tenure group", "tenure_group")),
         ensure_chart(token, "Churn rate by internet service", dataset_id, bar_params("Churn rate by internet service", "internet_service")),
-        ensure_chart(
-            token,
-            "Churn by contract (marts, Airflow)",
-            mart_id,
-            bar_params("Churn by contract (marts, Airflow)", "dimension_value", MART_CHURN_RATE),
-        ),
     ]
+
+    # The mart Airflow writes. A physical table, because the DAG already did the
+    # aggregation; the dashboard is proof the ETL ran. On a fresh stack the DAG
+    # has not run yet, so the table does not exist: skip that chart and say so
+    # instead of failing the seed. Run the DAG, then run this seed again.
+    if postgres_mart_ready():
+        mart_id = ensure_dataset(
+            token, postgres_id, "mart_churn_by_contract", sql=None, schema="public"
+        )
+        print(f"dataset: mart_churn_by_contract -> id {mart_id}")
+        charts.append(
+            ensure_chart(
+                token,
+                "Churn by contract (marts, Airflow)",
+                mart_id,
+                bar_params("Churn by contract (marts, Airflow)", "dimension_value", MART_CHURN_RATE),
+            )
+        )
+    else:
+        print(
+            "mart tables are not in Postgres yet: run the churn_marts DAG, "
+            "then run superset-bootstrap again to add the fourth chart"
+        )
     print(f"charts: {charts}")
 
     dashboard_id = ensure_dashboard(token, "Churn Dashboard (Trino)", charts)
