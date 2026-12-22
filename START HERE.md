@@ -21,7 +21,7 @@ On a fresh machine, skip this step. If Docker already has old volumes, either:
 - open PowerShell in this folder and run:
 
 ```powershell
-docker compose --profile modern down -v
+docker compose --profile modern --profile stream down -v
 ```
 
 This wipes the MinIO data, the Nessie catalog, the MLflow database, the Postgres
@@ -140,7 +140,10 @@ BI path, `docker stop lakehouse-exact-mlflow-1` frees about 1.4 GB.
 
 This follows the production drawing: events from the five owners go to Kafka,
 then into Iceberg. It is not part of the usual demo, and it does not run with
-the full modern profile on this laptop (too much memory).
+the full modern profile on this laptop (too much memory). Start the stack with
+`Modern Demo.bat` first, then stop MLflow to free memory
+(`docker stop lakehouse-exact-mlflow-1`); the Spark job needs Nessie, MinIO and
+Vault from that base stack.
 
 ```powershell
 docker compose --profile stream up -d --build kafka kafka-connect search-producer
@@ -162,25 +165,23 @@ This repo runs the data-warehouse path (Debezium -> Kafka -> Iceberg -> MinIO ->
 Trino). Elasticsearch, the Spring Boot services, Traefik, K3s and monitoring are
 target design only. `README.md` has the full table.
 
-The same profile includes a Kafka Connect worker with Debezium connectors for a
-real database (`docker compose --profile stream up -d --build kafka kafka-connect`).
-Its REST API is at <http://localhost:8083>; see README.md for PostgreSQL, MySQL
-and MongoDB connector examples. The Spark job accepts both the synthetic event
-and the Debezium envelope, including MongoDB's JSON-string documents and key
-fallback, and all five owner topics must exist before it starts (the producer
-creates them). No source database is started by this repo.
+The Spark job accepts both the synthetic event and the Debezium envelope,
+including MongoDB's JSON-string documents and key fallback. All five owner
+topics must exist before it starts; the producer creates them. No source
+database is started by this repo. See `README.md` for PostgreSQL, MySQL and
+MongoDB connector examples.
 
 ## Stop / clean
 
 Stop and keep data:
 
 ```powershell
-docker compose --profile modern down
+docker compose --profile modern --profile stream down
 ```
 
 Wipe everything:
 
 - double-click `Reset Demo.bat`, or
-- run `docker compose --profile modern down -v`.
+- run `docker compose --profile modern --profile stream down -v`.
 
 `.env` survives, so the next `Modern Demo.bat` needs no setup again.
