@@ -400,6 +400,7 @@ dashboard, and opens the tabs:
 - Streamlit: <http://localhost:8501>
 - Airflow: <http://localhost:8085> (`admin` / `admin`)
 - MLflow: <http://localhost:5000>
+- JupyterLab: <http://localhost:8888>
 - MinIO console: <http://localhost:9001> (`minioadmin` / `minioadmin`)
 - Nessie API: <http://localhost:19120/api/v2/trees/main>
 - Vault: <http://localhost:8200> (token `lakehouse-dev-root`; dev mode)

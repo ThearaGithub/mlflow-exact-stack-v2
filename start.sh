@@ -59,17 +59,29 @@ docker compose --profile modern run --rm superset-bootstrap
 
 echo "[6/6] Opening the UIs..."
 if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
-  xdg-open http://localhost:8088/superset/dashboard/1/ >/dev/null 2>&1 || true
-  xdg-open http://localhost:8501/ >/dev/null 2>&1 || true
-  xdg-open http://localhost:8085/ >/dev/null 2>&1 || true
-  xdg-open http://localhost:5000/ >/dev/null 2>&1 || true
+  for url in \
+    http://localhost:8088/superset/dashboard/1/ \
+    http://localhost:8501/ \
+    http://localhost:8085/ \
+    http://localhost:5000/ \
+    http://localhost:8888/ \
+    http://localhost:9001/ \
+    http://localhost:8200/ \
+    http://localhost:19120/api/v2/trees/main; do
+    xdg-open "$url" >/dev/null 2>&1 || true
+  done
 fi
 
 echo
 echo "Superset  http://localhost:8088   admin / admin"
 echo "Airflow   http://localhost:8085   admin / admin"
 echo "Streamlit http://localhost:8501"
-echo "Trino     http://localhost:8080   trino CLI inside the container"
+echo "MLflow    http://localhost:5000"
+echo "Jupyter   http://localhost:8888"
+echo "MinIO     http://localhost:9001   minioadmin / minioadmin"
+echo "Vault     http://localhost:8200   token lakehouse-dev-root"
+echo "Nessie    http://localhost:19120/api/v2/trees/main"
+echo "Trino     http://localhost:8080   no UI; trino CLI inside the container"
 echo
 echo "The DAG runs hourly; the launcher ran it once. To run it again:"
 echo "  docker compose --profile modern exec airflow airflow dags test churn_marts"

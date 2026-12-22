@@ -57,6 +57,10 @@ start "" http://localhost:8088/superset/dashboard/1/
 start "" http://localhost:8501/
 start "" http://localhost:8085/
 start "" http://localhost:5000/
+start "" http://localhost:8888/
+start "" http://localhost:9001/
+start "" http://localhost:8200/
+start "" http://localhost:19120/api/v2/trees/main
 
 echo.
 echo Superset  http://localhost:8088   admin / admin
