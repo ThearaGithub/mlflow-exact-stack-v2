@@ -457,6 +457,36 @@ services:
       - ./setup/superset_bootstrap.py:/bootstrap/superset_bootstrap.py:ro
     restart: "no"
 
+  # ---------------------------------------------------- Launchpad (logins)
+  # Small portal on :8070 that logs the browser in to Superset, Airflow and
+  # MinIO with the demo accounts and links every UI. Vault's UI keeps its token
+  # in browser storage, so the portal shows the token with a copy button.
+  ui-login:
+    profiles: ["modern"]
+    image: python:3.12-slim
+    command: ["python", "/ui_login.py"]
+    environment:
+      SUPERSET_URL: http://superset:8088
+      AIRFLOW_URL: http://airflow:8080
+      MINIO_URL: http://minio:9001
+      VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:-lakehouse-dev-root}
+      SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "${UI_LOGIN_PORT:-8070}:8070"
+    volumes:
+      - ./setup/ui_login.py:/ui_login.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8070/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
   # --------------------------------------------------------- Airflow (ETL)
   # SequentialExecutor on SQLite on purpose: one scheduler and one webserver,
   # no Celery, no Redis, no second Postgres. The DAG is two tasks.
