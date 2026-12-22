@@ -390,7 +390,7 @@ for asking questions.
 
 **Start here:** open **`START HERE.md`**; it has the logins and the click order.
 
-Double-click **`Modern Demo.bat`** on Windows, or run **`./modern_demo.sh`** on
+Double-click **`Modern Demo.bat`** on Windows, or run **`./start.sh`** on
 Linux. It starts the modern profile up, waits for Trino, Airflow, Superset and
 Streamlit, runs the Spark ingest job if the lakehouse has no Iceberg table yet,
 runs the `churn_marts` DAG once so the Postgres marts exist, seeds the Superset
@@ -426,11 +426,11 @@ sudo apt-get install docker.io docker-compose-v2
 sudo usermod -aG docker "$USER"
 ```
 
-Then run `./modern_demo.sh` from this folder. Use `./reset_demo.sh` for a full
+Then run `./start.sh` from this folder. Use `./reset_demo.sh` for a full
 reset and `./show_sts.sh` for the temporary-credential demo. The scripts are the
 same steps as the three `.bat` files. If the folder is on an NTFS drive or
-another mount without execute permission and `./modern_demo.sh` says
-`Permission denied`, run `bash ./modern_demo.sh` instead (same for the other
+another mount without execute permission and `./start.sh` says
+`Permission denied`, run `bash ./start.sh` instead (same for the other
 two scripts).
 
 ### Manual commands
@@ -602,7 +602,7 @@ MLflow Exact Stack V2/
 ├── Modern Demo.bat             the launcher: modern profile + all four UIs
 ├── Reset Demo.bat              wipe all Docker volumes
 ├── Show STS.bat                temporary-credential demo against a live stack
-├── modern_demo.sh              the same launcher for Linux
+├── start.sh              the same launcher for Linux
 ├── reset_demo.sh               the same full reset for Linux
 ├── show_sts.sh                 the same temporary-credential demo for Linux
 ├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership

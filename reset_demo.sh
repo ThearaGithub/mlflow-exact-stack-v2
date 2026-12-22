@@ -14,4 +14,4 @@ esac
 
 docker compose --profile modern --profile stream down -v --remove-orphans
 echo
-echo "Reset complete. modern_demo.sh will build a fresh lakehouse."
+echo "Reset complete. start.sh will build a fresh lakehouse."
