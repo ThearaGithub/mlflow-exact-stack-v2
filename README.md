@@ -643,7 +643,7 @@ MLflow Exact Stack V2/
 ├── show_sts.sh                 the same temporary-credential demo for Linux
 ├── START HERE.md               the one-page guide for everyone
 ├── presentation/
-│   ├── MLflow_Exact_Stack_V2_Presentation.pptx   one slide: all stacks, both drawings, ten screenshots
+│   ├── MLflow_Exact_Stack_V2_Presentation.pptx   twelve slides: flow, all stacks, recipe, tools, MLflow, Vault, stream, screens, demo, Q&A
 │   ├── Presentation_Script.md  speaker notes, demo route, Q&A
 │   ├── 1. Introduction to PRISM.pptx             paper intro
 │   ├── Lakehouse_Explainer.png one-image visual explainer (current stack)
@@ -652,10 +652,12 @@ MLflow Exact Stack V2/
 └── README.md
 ```
 
-The deck lives in `presentation/` and has one slide: all stacks, the Vault and
-credential-expiry story, both target drawings and ten live screenshots.
-`Presentation_Script.md` carries the speech, the live demo route and the
-prepared Q&A, and the slide's speaker notes repeat it.
+The deck lives in `presentation/` and is one PowerPoint file with twelve slides:
+title, the flow explainer, the all-stacks poster, the six-piece recipe, the modern
+four tools, MLflow, Vault identity and credential expiry, the optional stream,
+the ten live screenshots, both target drawings, the demo route, and Q&A.
+`Presentation_Script.md` carries the speech, the live demo route and the prepared
+Q&A, and each slide's speaker notes repeat that slide's section of the script.
 
 ## Screenshots
 
