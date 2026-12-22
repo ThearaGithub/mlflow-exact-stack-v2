@@ -56,7 +56,7 @@ UIs, all bound to localhost: Trino `:8080` (no auth), Superset `:8088` (`admin`/
 - Identity code: `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh` plus the `vault*` / `*-creds` services.
 - Stream profile: `jobs/produce_events.py` (synthetic change events for the five owners), `jobs/kafka_to_iceberg.py` (Spark micro-batch into five Iceberg tables), `Dockerfile.producer`, and the `kafka` + `kafka-connect` + `search-producer` services. Kafka runs one broker in KRaft mode, no ZooKeeper, no Vault identity. `kafka-connect` is `quay.io/debezium/connect:3.0.8.Final` (Debezium 3.0.8 bundles the Postgres/MySQL/Mongo connectors) with REST on `:8083`; it has no volume because connector state lives in Kafka topics.
 - MLflow assistant: `setup/enable_mlflow_assistant.py` is copied into the image and patches the loopback check at build time. It needs a host Ollama with the model pulled; it is a beta extra outside the demo path, and the patch fails the build on an MLflow version bump.
-- Docs: `README.md` (reference, has the screenshots and the optional assistant steps), `START HERE.md` (setup), `Presentation_Script.md` (one section per slide), `MLflow_Exact_Stack_V2_Presentation.pptx` (8 slides, slide 4 is "the new four"), `STS&Vault.pptx` + `STS&Vault_Script.md`, and the two target drawings `architecture-Microservices and source databases.drawio.png` + `architecture-Production architecture.drawio.png`. `1. Introduction to PRISM.pptx` is the paper intro, not part of the demo.
+- Docs: `README.md` (reference, has the screenshots and the optional assistant steps), `START HERE.md` (setup), and `presentation/` with `Presentation_Script.md` (one section per slide), `MLflow_Exact_Stack_V2_Presentation.pptx` (8 slides, slide 4 is "the new four"), `STS&Vault.pptx` + `STS&Vault_Script.md`, the two target drawings `architecture-Microservices and source databases.drawio.png` + `architecture-Production architecture.drawio.png`, `Lakehouse_Explainer.png`, and `1. Introduction to PRISM.pptx` (the paper intro, not part of the demo).
 
 ## Architecture
 
@@ -110,7 +110,7 @@ Not built, so never describe it as existing: rotation, revocation beyond the dem
 
 Keep `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh`, `superset_bootstrap.py`, `conf/trino/`, `conf/superset/`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `show_sts.bat` and the `vault*`/`*-creds` services: they implement the requested Vault work and the four tools. If a task seems to require removing them, stop and ask; a stale clone can make them look absent, so check `git show origin/main:<path>` first.
 
-The Dremio + Tableau branch was removed on purpose on 2026-12-10 (owner's decision). Do not restore `Start Demo.bat`, `Tableau_Churn_Dashboard.twb`, `Tableau Driver/`, `setup/dremio_*.ps1` or a `dremio` profile. Both decks and the script now say Trino/Superset; `Lakehouse_Explainer.png` still draws the old diagram, which is the one known mismatch.
+The Dremio + Tableau branch was removed on purpose on 2026-12-10 (owner's decision). Do not restore `Start Demo.bat`, `Tableau_Churn_Dashboard.twb`, `Tableau Driver/`, `setup/dremio_*.ps1` or a `dremio` profile. Both decks and the script now say Trino/Superset; `presentation/Lakehouse_Explainer.png` still draws the old diagram, which is the one known mismatch.
 
 Do not auto-run the notebook and do not build a landing page: both were considered and rejected.
 
@@ -139,7 +139,7 @@ Verification means running it. Checked on 2026-12-10 with `--profile modern` up:
 
 Known-unverified, do not claim otherwise: the dashboard was verified through the Superset API (4 charts, dashboard id 1), not opened in a browser on this Linux machine; the stream profile was not re-run on Linux (config only, and Kafka data was not started); no 16 GB machine has been tested; the trimmed 8-slide deck was checked by reading its text, never opened in PowerPoint; Debezium was tested only with temporary PostgreSQL, MySQL and MongoDB databases, one table each, routed to `sos`, `garage` and `booking`; `billing` and `subscription` connectors, multiple tables per database, and MySQL/MongoDB authentication, SSL or production security were not tested.
 
-Behaviour changes must update `README.md`, `START HERE.md`, `Presentation_Script.md` and this file together. `STS&Vault_Script.md` is pinned to `temp_creds_demo.sh`: change both or neither.
+Behaviour changes must update `README.md`, `START HERE.md`, `presentation/Presentation_Script.md` and this file together. `presentation/STS&Vault_Script.md` is pinned to `temp_creds_demo.sh`: change both or neither.
 
 ## Git and docs
 

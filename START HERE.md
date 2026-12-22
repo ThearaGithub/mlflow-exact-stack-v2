@@ -122,8 +122,8 @@ If you click **Run All** again, it adds versions and moves the champion.
 - Launchpad: <http://localhost:8070>. One click logs you in to Superset, Airflow,
   MinIO and Vault. Vault opens through the launchpad origin already signed in;
   the Copy button still has the token for the plain UI on port 8200.
-- Deck: open `MLflow_Exact_Stack_V2_Presentation.pptx`, then press `Alt+F5` in
-  PowerPoint for Presenter View.
+- Deck: open `presentation/MLflow_Exact_Stack_V2_Presentation.pptx`, then press
+  `Alt+F5` in PowerPoint for Presenter View.
 - JupyterLab: <http://localhost:8888>
 - MLflow: <http://localhost:5000>
 - MinIO: <http://localhost:9001>
@@ -168,7 +168,7 @@ Watch the producer with `docker compose logs -f search-producer`.
 source (REST on <http://localhost:8083>). `search-producer` is optional: it
 exists to create the five topics and feed the synthetic events.
 
-The two `architecture-*.drawio.png` drawings show the wider search platform.
+The two `presentation/architecture-*.drawio.png` drawings show the wider search platform.
 This repo runs the data-warehouse path (Debezium -> Kafka -> Iceberg -> MinIO ->
 Trino). Elasticsearch, the Spring Boot services, Traefik, K3s and monitoring are
 target design only. `README.md` has the full table.

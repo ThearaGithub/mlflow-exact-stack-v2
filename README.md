@@ -339,7 +339,7 @@ out, Trino and reports on top.
 
 ### The two target drawings: what is built, what is not
 
-The two `architecture-*.drawio.png` files show the wider Autofik search
+The two `presentation/architecture-*.drawio.png` files show the wider Autofik search
 platform: mobile and admin users reach a Spring Boot search API through Traefik
 and query Elasticsearch; PostgreSQL and MongoDB sources feed Debezium / Kafka
 Connect, Kafka feeds a Spring Boot indexer into Elasticsearch, and a separate
@@ -623,18 +623,20 @@ MLflow Exact Stack V2/
 ├── start.sh              the same launcher for Linux
 ├── reset.sh               the same full reset for Linux
 ├── show_sts.sh                 the same temporary-credential demo for Linux
-├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership
-├── architecture-Production architecture.drawio.png              target drawing, search and warehouse
 ├── START HERE.md               the one-page guide for everyone
-├── Presentation_Script.md      readable speaker notes / talk track
-├── Lakehouse_Explainer.png     one-image visual explainer
-├── MLflow_Exact_Stack_V2_Presentation.pptx   the 8-slide V2 deck
-├── STS&Vault.pptx              the 9-slide service-to-service follow-up deck
-├── STS&Vault_Script.md         its speaker script, 5:00
+├── presentation/
+│   ├── MLflow_Exact_Stack_V2_Presentation.pptx   the 8-slide V2 deck
+│   ├── Presentation_Script.md  readable speaker notes / talk track
+│   ├── STS&Vault.pptx          the 9-slide service-to-service follow-up deck
+│   ├── STS&Vault_Script.md     its speaker script, 5:00
+│   ├── 1. Introduction to PRISM.pptx             paper intro
+│   ├── Lakehouse_Explainer.png one-image visual explainer
+│   ├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership
+│   └── architecture-Production architecture.drawio.png              target drawing, search and warehouse
 └── README.md
 ```
 
-The V2 deck lives in this folder; `Presentation_Script.md` carries one section
+The V2 deck lives in `presentation/`; `Presentation_Script.md` carries one section
 per slide, and the deck's speaker notes repeat it. The Q&A slide is the
 prepared answer set.
 
@@ -642,5 +644,5 @@ prepared answer set.
 
 ### Key Images
 
-![Lakehouse Explainer](Lakehouse_Explainer.png)
+![Lakehouse Explainer](presentation/Lakehouse_Explainer.png)
 
