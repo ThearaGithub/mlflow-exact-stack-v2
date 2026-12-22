@@ -119,6 +119,8 @@ If you click **Run All** again, it adds versions and moves the champion.
 
 ## 8. Other UIs
 
+- Launchpad: <http://localhost:8070>. One click logs you in to Superset, Airflow
+  and MinIO. Use the Copy button for the Vault token.
 - Deck: open `MLflow_Exact_Stack_V2_Presentation.pptx`, then press `Alt+F5` in
   PowerPoint for Presenter View.
 - JupyterLab: <http://localhost:8888>
