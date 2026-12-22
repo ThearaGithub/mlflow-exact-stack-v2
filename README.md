@@ -632,7 +632,8 @@ MLflow Exact Stack V2/
 ├── setup/postgres_init.sql     analytics + superset databases
 ├── apps/streamlit/app.py       ad-hoc Trino queries in a browser
 ├── dags/churn_marts.py         hourly Trino -> Postgres marts
-├── assets/                     logos and UI screenshots
+├── assets/                     school and tool logos and UI screenshots
+│   ├── logos/                  15 stack logos used on the slides (MinIO, Iceberg, Nessie, Spark, Jupyter, MLflow, Trino, Superset, Airflow, Streamlit, Postgres, Vault, Kafka, Debezium, MongoDB)
 │   └── screenshots/            ten live screenshots of the running stack (2026-12-22)
 ├── Dockerfile.producer         producer image
 ├── start.bat                   the launcher: modern profile + all four UIs
@@ -656,6 +657,8 @@ The deck lives in `presentation/` and is one PowerPoint file with twelve slides:
 title, the flow explainer, the all-stacks poster, the six-piece recipe, the modern
 four tools, MLflow, Vault identity and credential expiry, the optional stream,
 the ten live screenshots, both target drawings, the demo route, and Q&A.
+The title slide carries the RUPP, FE and DSE logos, and the stack slides use the
+tool logos in `assets/logos/`.
 `Presentation_Script.md` carries the speech, the live demo route and the prepared
 Q&A, and each slide's speaker notes repeat that slide's section of the script.
 
