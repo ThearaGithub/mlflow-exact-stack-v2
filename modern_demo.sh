@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Linux launcher: same steps as "Modern Demo.bat".
+# Starts the modern profile, waits for the four UIs, loads the lakehouse when it
+# is empty, seeds the Superset dashboard, and opens the UIs when a desktop is
+# available.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker is not running, or this user cannot use it."
+  echo "Start Docker, and make sure this user is in the docker group, then log out and in again."
+  exit 1
+fi
+
+echo "[1/5] Starting MinIO, Nessie, MLflow, Spark, Trino, Postgres, Superset, Airflow and Streamlit..."
+docker compose --profile modern up -d --build
+
+echo "[2/5] Waiting for the four new UIs..."
+python3 - <<'PY'
+import sys
+import time
+import urllib.request
+
+urls = [
+    "http://localhost:8080/v1/info",
+    "http://localhost:8088/health",
+    "http://localhost:8085/health",
+    "http://localhost:8501/_stcore/health",
+]
+for url in urls:
+    ok = False
+    for _ in range(90):
+        try:
+            with urllib.request.urlopen(url, timeout=2) as response:
+                if response.status == 200:
+                    ok = True
+                    break
+        except Exception:
+            pass
+        time.sleep(2)
+    if not ok:
+        print(f"Timed out waiting for {url}", file=sys.stderr)
+        sys.exit(1)
+print("Trino, Superset, Airflow and Streamlit are up.")
+PY
+
+echo "[3/5] Loading the lakehouse if it is empty..."
+if ! docker compose --profile modern exec -T trino trino \
+    --execute "SELECT 1 FROM iceberg.lakehouse.churn_features LIMIT 1" >/dev/null 2>&1; then
+  echo "  No iceberg.lakehouse.churn_features yet, running the Spark ingest job..."
+  docker compose --profile modern exec -T spark spark-submit --master "local[2]" /workspace/jobs/ingest.py
+fi
+
+echo "[4/5] Seeding the Superset dashboard if it is not there yet..."
+docker compose --profile modern run --rm superset-bootstrap
+
+echo "[5/5] Opening the UIs..."
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+  xdg-open http://localhost:8088/superset/dashboard/1/ >/dev/null 2>&1 || true
+  xdg-open http://localhost:8501/ >/dev/null 2>&1 || true
+  xdg-open http://localhost:8085/ >/dev/null 2>&1 || true
+  xdg-open http://localhost:5000/ >/dev/null 2>&1 || true
+fi
+
+echo
+echo "Superset  http://localhost:8088   admin / admin"
+echo "Airflow   http://localhost:8085   admin / admin"
+echo "Streamlit http://localhost:8501"
+echo "Trino     http://localhost:8080   trino CLI inside the container"
+echo
+echo "The DAG runs hourly; run it once now with:"
+echo "  docker compose --profile modern exec airflow airflow dags test churn_marts"
