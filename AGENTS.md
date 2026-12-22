@@ -56,7 +56,7 @@ UIs, all bound to localhost: Trino `:8080` (no auth), Superset `:8088` (`admin`/
 - Identity code: `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh` plus the `vault*` / `*-creds` services.
 - Stream profile: `jobs/produce_events.py` (synthetic change events for the five owners), `jobs/kafka_to_iceberg.py` (Spark micro-batch into five Iceberg tables), `Dockerfile.producer`, and the `kafka` + `kafka-connect` + `search-producer` services. Kafka runs one broker in KRaft mode, no ZooKeeper, no Vault identity. `kafka-connect` is `quay.io/debezium/connect:3.0.8.Final` (Debezium 3.0.8 bundles the Postgres/MySQL/Mongo connectors) with REST on `:8083`; it has no volume because connector state lives in Kafka topics.
 - MLflow assistant: `setup/enable_mlflow_assistant.py` is copied into the image and patches the loopback check at build time. It needs a host Ollama with the model pulled; it is a beta extra outside the demo path, and the patch fails the build on an MLflow version bump.
-- Docs: `README.md` (reference, has the screenshots and the optional assistant steps), `START HERE.md` (setup), and `presentation/` with `Presentation_Script.md` (one section per slide), `MLflow_Exact_Stack_V2_Presentation.pptx` (8 slides, slide 4 is "the new four"), `STS&Vault.pptx` + `STS&Vault_Script.md`, the two target drawings `architecture-Microservices and source databases.drawio.png` + `architecture-Production architecture.drawio.png`, `Lakehouse_Explainer.png`, and `1. Introduction to PRISM.pptx` (the paper intro, not part of the demo).
+- Docs: `README.md` (reference, has all ten screenshots and the optional assistant steps), `START HERE.md` (setup), `assets/screenshots/` (ten live screenshots taken 2026-12-22), and `presentation/` with `Presentation_Script.md` (speaker notes, live demo route, Q&A), `MLflow_Exact_Stack_V2_Presentation.pptx` (one slide: all stacks, Vault/expiry, both target drawings, ten screenshots), the two target drawings `architecture-Microservices and source databases.drawio.png` + `architecture-Production architecture.drawio.png`, `Lakehouse_Explainer.png`, and `1. Introduction to PRISM.pptx` (the paper intro, not part of the demo). `STS&Vault.pptx` and `STS&Vault_Script.md` were merged into the one-slide deck and deleted.
 
 ## Architecture
 
@@ -95,9 +95,9 @@ The two `architecture-*.drawio.png` files are the wider Autofik search target (E
 
 ## Docs and decks
 
-- Every slide carries a section label (`01   -   ARCHITECTURE`, with a middle dot in the deck) and a page number as two separate text boxes. Removing a slide means renumbering both on every later slide, not only deleting.
-- The MLflow slide (slide 5, `04 - THE MLFLOW LAYER`) holds `<training-hash>` / `<current-hash>` slots. Never paste real commit hashes there; a reset issues new hashes.
-- Edit `.pptx` with python-pptx (1.0.2 is installed). There is no LibreOffice here, so you cannot render a slide to check it: read the text back and say you did not view the layout.
+- The deck is deliberately **one slide** (`01 - ALL STACKS`): five lanes (DATA, COMPUTE + BI, MLFLOW, IDENTITY + EXPIRY, STREAM), both target drawings, a verified-live banner and ten screenshots. It carries a section label and page number `1`; if a second slide is ever added, give it `02` and update the page numbers.
+- Do not paste real commit hashes into the deck; the one slide has none, so a reset does not invalidate it. Read live hashes from the notebook or MLflow.
+- Edit `.pptx` with python-pptx (1.0.2; in a venv if the system Python is externally managed). LibreOffice is installed on this Linux machine (`libreoffice --headless --convert-to pdf`, then `pdftoppm`) and was used to render the one-slide deck for a layout check on 2026-12-22. PowerPoint itself was not opened here.
 - PowerPoint keeps a `~$<name>.pptx` lock while the deck is open, and a write then fails with `Device or resource busy`. Close PowerPoint first. `~*` is gitignored, so the lock file never shows in `git status`.
 
 ## Service-to-service identity (what the teacher asked for)
@@ -110,7 +110,7 @@ Not built, so never describe it as existing: rotation, revocation beyond the dem
 
 Keep `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh`, `superset_bootstrap.py`, `conf/trino/`, `conf/superset/`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `show_sts.bat` and the `vault*`/`*-creds` services: they implement the requested Vault work and the four tools. If a task seems to require removing them, stop and ask; a stale clone can make them look absent, so check `git show origin/main:<path>` first.
 
-The Dremio + Tableau branch was removed on purpose on 2026-12-10 (owner's decision). Do not restore `Start Demo.bat`, `Tableau_Churn_Dashboard.twb`, `Tableau Driver/`, `setup/dremio_*.ps1` or a `dremio` profile. Both decks and the script now say Trino/Superset; `presentation/Lakehouse_Explainer.png` still draws the old diagram, which is the one known mismatch.
+The Dremio + Tableau branch was removed on purpose on 2026-12-10 (owner's decision). Do not restore `Start Demo.bat`, `Tableau_Churn_Dashboard.twb`, `Tableau Driver/`, `setup/dremio_*.ps1` or a `dremio` profile. The one-slide deck and the script now say Trino/Superset; `presentation/Lakehouse_Explainer.png` still draws the old diagram, which is the one known mismatch. The separate `STS&Vault` deck was merged into the one-slide deck on 2026-12-22; do not recreate it as a second deck.
 
 Do not auto-run the notebook and do not build a landing page: both were considered and rejected.
 
@@ -137,9 +137,9 @@ Verification means running it. Checked on 2026-12-10 with `--profile modern` up:
 
 - 2026-12-22 launchpad check (same Linux stack): `ui-login` (port 8070, modern profile) serves the portal (`GET /` 200); `/login/superset`, `/login/airflow` and `/login/minio` each answer 302 with a `Set-Cookie`, and with that cookie `/superset/dashboard/1/`, `/home` and `/api/v1/buckets` answer 200 without a login page. Since the auto-login additions: `http://localhost:8088/superset/dashboard/1/` loads directly as `Lakehouse Admin` with no session cookie sent, and `http://localhost:8070/login/vault` lands on the Vault cluster dashboard with no login form (verified in the in-app browser). Vault's `/ui/` requires `Accept-Encoding: gzip` to return its HTML body; the proxy forces it. Browser-level rendering of the portal index itself was not viewed.
 
-Known-unverified, do not claim otherwise: the dashboard was verified through the Superset API (4 charts, dashboard id 1), not opened in a browser on this Linux machine; the stream profile was not re-run on Linux (config only, and Kafka data was not started); no 16 GB machine has been tested; the trimmed 8-slide deck was checked by reading its text, never opened in PowerPoint; Debezium was tested only with temporary PostgreSQL, MySQL and MongoDB databases, one table each, routed to `sos`, `garage` and `booking`; `billing` and `subscription` connectors, multiple tables per database, and MySQL/MongoDB authentication, SSL or production security were not tested.
+Known-unverified, do not claim otherwise: the stream profile was not re-run on Linux (config only, and Kafka data was not started); no 16 GB machine has been tested; the one-slide deck was rendered with LibreOffice and viewed as a PNG but never opened in PowerPoint; Debezium was tested only with temporary PostgreSQL, MySQL and MongoDB databases, one table each, routed to `sos`, `garage` and `booking`; `billing` and `subscription` connectors, multiple tables per database, and MySQL/MongoDB authentication, SSL or production security were not tested.
 
-Behaviour changes must update `README.md`, `START HERE.md`, `presentation/Presentation_Script.md` and this file together. `presentation/STS&Vault_Script.md` is pinned to `temp_creds_demo.sh`: change both or neither.
+Behaviour changes must update `README.md`, `START HERE.md`, `presentation/Presentation_Script.md` and this file together. The speaker notes in `MLflow_Exact_Stack_V2_Presentation.pptx` must repeat `Presentation_Script.md`; the identity and credential-expiry paragraphs are pinned to `temp_creds_demo.sh`: change both or neither.
 
 ## Git and docs
 

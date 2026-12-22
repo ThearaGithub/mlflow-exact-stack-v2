@@ -122,8 +122,10 @@ If you click **Run All** again, it adds versions and moves the champion.
 - Launchpad: <http://localhost:8070>. One click logs you in to Superset, Airflow,
   MinIO and Vault. Vault opens through the launchpad origin already signed in;
   the Copy button still has the token for the plain UI on port 8200.
-- Deck: open `presentation/MLflow_Exact_Stack_V2_Presentation.pptx`, then press
-  `Alt+F5` in PowerPoint for Presenter View.
+- Deck: open `presentation/MLflow_Exact_Stack_V2_Presentation.pptx` (one all-stacks
+  slide with both target drawings and ten live screenshots), then press `Alt+F5` in
+  PowerPoint for Presenter View. The script and Q&A are in
+  `presentation/Presentation_Script.md`; full screenshots are in `assets/screenshots/`.
 - JupyterLab: <http://localhost:8888>
 - MLflow: <http://localhost:5000>
 - MinIO: <http://localhost:9001>

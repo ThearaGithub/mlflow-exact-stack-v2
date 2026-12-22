@@ -27,15 +27,33 @@ data version each model learned from.
 
 ## Preview
 
-Real screenshots of the running stack, taken from the browser on 2026-12-10.
+Real screenshots of the running stack, taken from the browser on 2026-12-22.
 
-| Superset: churn dashboard over Trino | Streamlit: ad-hoc questions on the same table |
+| Launchpad: one-click logins on :8070 | Superset: 4-chart dashboard over Trino |
 |---|---|
-| ![Superset dashboard](assets/superset-dashboard.png) | ![Streamlit explorer](assets/streamlit.png) |
+| ![Launchpad](assets/screenshots/01-launchpad.png) | ![Superset dashboard](assets/screenshots/02-superset.png) |
 
-| Airflow: the hourly `churn_marts` DAG | MLflow: the two training runs |
+| Airflow: the hourly `churn_marts` DAG | Streamlit: ad-hoc questions on the same table |
 |---|---|
-| ![Airflow DAG](assets/airflow-dag.png) | ![MLflow runs](assets/mlflow.png) |
+| ![Airflow DAG](assets/screenshots/03-airflow.png) | ![Streamlit explorer](assets/screenshots/04-streamlit.png) |
+
+| MLflow: the two training runs | JupyterLab: the notebook with saved outputs |
+|---|---|
+| ![MLflow runs](assets/screenshots/05-mlflow.png) | ![JupyterLab notebook](assets/screenshots/06-jupyterlab.png) |
+
+| MinIO: the `warehouse` bucket | Vault: dashboard through the launchpad |
+|---|---|
+| ![MinIO console](assets/screenshots/07-minio.png) | ![Vault dashboard](assets/screenshots/08-vault.png) |
+
+| Trino 484: cluster overview | Nessie REST API (no web UI) |
+|---|---|
+| ![Trino UI](assets/screenshots/10-trino.png) | ![Nessie API](assets/screenshots/09-nessie.png) |
+
+Both target drawings are below. Full-size copies live in `presentation/`:
+
+| Microservices and source databases (target) | Production architecture (target) |
+|---|---|
+| ![Microservices and source databases](presentation/architecture-Microservices%20and%20source%20databases.drawio.png) | ![Production architecture](presentation/architecture-Production%20architecture.drawio.png) |
 
 ## The modern profile
 
@@ -422,12 +440,11 @@ dashboard, and opens the tabs:
 - Vault: <http://localhost:8200> (token `lakehouse-dev-root`; dev mode)
 
 Keeping the existing lakehouse is deliberate: the saved outputs and MLflow runs
-are shown as-is, and the script does not re-run the notebook. Slide 5 uses
-`<training-hash>` / `<current-hash>` slots rather than fixed values, so a reset
-does not invalidate it; the notebook and MLflow show the live hashes. If MLflow
-has no runs yet (for example after a reset), click Run All once. Running it
-again adds new runs and moves the `champion` alias; reset first for a clean
-version-1 demo.
+are shown as-is, and the script does not re-run the notebook. The single-slide
+deck has no commit hashes hard-coded, so a reset does not invalidate it; read
+the live values from the notebook and MLflow. If MLflow has no runs yet (for
+example after a reset), click Run All once. Running it again adds new runs and
+moves the `champion` alias; reset first for a clean version-1 demo.
 
 The first run downloads images and builds the Spark image (roughly 2 GB, several
 minutes). Later runs are cached. `reset.bat` is the only utility, and
@@ -543,8 +560,8 @@ volumes existed can also leave an unused `vault-creds` volume, which `down -v`
 removes; Vault is in-memory and starts empty anyway. The notebook's saved
 outputs stay in the file. `start.bat` reloads the data; click Run All once
 after the reset to recreate the two runs and v1. A reset creates new Nessie
-commit hashes; slide 5 uses hash slots, so it stays valid - read the live values
-from the notebook or MLflow (the row counts and metrics are deterministic).
+commit hashes; the deck has no hard-coded hashes, so it stays valid - read the
+live values from the notebook or MLflow (the row counts and metrics are deterministic).
 Superset's dashboard is re-seeded by `superset-bootstrap` on the next start.
 
 ## Troubleshooting
@@ -616,6 +633,7 @@ MLflow Exact Stack V2/
 ├── apps/streamlit/app.py       ad-hoc Trino queries in a browser
 ├── dags/churn_marts.py         hourly Trino -> Postgres marts
 ├── assets/                     logos and UI screenshots
+│   └── screenshots/            ten live screenshots of the running stack (2026-12-22)
 ├── Dockerfile.producer         producer image
 ├── start.bat                   the launcher: modern profile + all four UIs
 ├── reset.bat                   wipe all Docker volumes
@@ -625,24 +643,23 @@ MLflow Exact Stack V2/
 ├── show_sts.sh                 the same temporary-credential demo for Linux
 ├── START HERE.md               the one-page guide for everyone
 ├── presentation/
-│   ├── MLflow_Exact_Stack_V2_Presentation.pptx   the 8-slide V2 deck
-│   ├── Presentation_Script.md  readable speaker notes / talk track
-│   ├── STS&Vault.pptx          the 9-slide service-to-service follow-up deck
-│   ├── STS&Vault_Script.md     its speaker script, 5:00
+│   ├── MLflow_Exact_Stack_V2_Presentation.pptx   one slide: all stacks, both drawings, ten screenshots
+│   ├── Presentation_Script.md  speaker notes, demo route, Q&A
 │   ├── 1. Introduction to PRISM.pptx             paper intro
-│   ├── Lakehouse_Explainer.png one-image visual explainer
+│   ├── Lakehouse_Explainer.png one-image visual explainer (older stack)
 │   ├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership
 │   └── architecture-Production architecture.drawio.png              target drawing, search and warehouse
 └── README.md
 ```
 
-The V2 deck lives in `presentation/`; `Presentation_Script.md` carries one section
-per slide, and the deck's speaker notes repeat it. The Q&A slide is the
-prepared answer set.
+The deck lives in `presentation/` and has one slide: all stacks, the Vault and
+credential-expiry story, both target drawings and ten live screenshots.
+`Presentation_Script.md` carries the speech, the live demo route and the
+prepared Q&A, and the slide's speaker notes repeat it.
 
 ## Screenshots
 
-### Key Images
+### Visual explainer
 
 ![Lakehouse Explainer](presentation/Lakehouse_Explainer.png)
 

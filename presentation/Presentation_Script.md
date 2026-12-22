@@ -1,185 +1,287 @@
-# MLflow Exact Stack V2 — Presentation Script
+# MLflow Exact Stack V2 - Presentation Script
 
 This is the readable version of the speaker notes in `MLflow_Exact_Stack_V2_Presentation.pptx`.
 
-Use **Presenter View** (`Alt+F5`) during the presentation: the audience sees the slides, and you see these notes. This file is for reading, printing, or practising.
+The deck is **one slide** that puts every stack and the security story in one picture:
+the running data lake, MLflow, the modern BI tools, Vault identity with credential
+expiry, and the optional stream path. The two target drawings and ten live screenshots
+sit on the same slide.
+
+Use **Presenter View** (`Alt+F5`) during the presentation: the audience sees the one
+slide, and you see these notes. This file is for reading, printing, or practising.
 
 ## Speaker order
 
-Using the group order on slide 1:
+| # | Speaker | Section on the slide | Target time |
+|---|---|---|---|
+| 1 | Khon Sotheara | Opening + the running stack (DATA, COMPUTE + BI) | 1:30 |
+| 2 | Khann Udomvirak | MLFLOW + the modern tools in practice | 1:30 |
+| 3 | Chea Sela | IDENTITY + EXPIRY (Vault, AppRole, 20-minute key) | 1:30 |
+| 4 | Theng Sivchheng | STREAM + drawings + screenshots + close | 1:30 |
 
-| # | Speaker | Slides | Section | Target time |
-|---|---|---|---|---|
-| 1 | Khon Sotheara | 1–2 | Opening + architecture | 1:15 |
-| 2 | Khann Udomvirak | 3–4 | Six pieces, the new four tools (one speaker, no handoff) | 2:45 |
-| 3 | Chea Sela | 5–6 | The MLflow layer + security | 1:45 |
-| 4 | Theng Sivchheng | 7–8 | Demo + Q&A lead | 1:15 |
-
-Total: about 7:00 with the security and new-tools slides. All four can join the Q&A; Theng leads the close.
+Total: about 6:00, plus the live demo and Q&A. All four stay for Q&A; Theng leads.
 
 ## Before you present
 
-- Start the stack with `start.bat`.
-- If you reset first, click **Run All** once in the notebook so MLflow has the two runs and the `v1` champion.
-- Superset seeds itself on start; there is no user or source to create by hand.
+- Start the stack with `./start.sh` on Linux or `start.bat` on Windows. Both open the
+  launchpad at <http://localhost:8070>.
+- The launchpad logs in to Superset, Airflow, MinIO and Vault with one click. Superset
+  also signs in as admin directly on <http://localhost:8088> unless
+  `SUPERSET_AUTO_LOGIN=0`.
+- Open Vault from the launchpad's **Open Vault** button. It lands already signed in.
+  The plain `localhost:8200` UI still needs the token `lakehouse-dev-root`.
+- If you reset first, click **Run All** once in the notebook so MLflow has the two runs
+  and the `v1` champion. Superset seeds four charts on start.
 - Put the deck in Presenter View, not Slideshow mode, if you want the notes on your screen.
 
-## Slide 1 — Opening: Where MLflow fits — Khon Sotheara
-
-Open with his question: where does MLflow fit, and how would you build it.
-
-This version does not approximate anything — every box in his drawing is the real open-source component, running in Docker on this laptop.
-
-The run: the completed picture, the six pieces, what is actually running, the four new tools he asked for, the MLflow bridge, the demo, then the questions we expect. Everything shown is live, not a mock-up.
-
-## Slide 2 — Architecture: The architecture, made real — Khon Sotheara
-
-Walk left to right.
-
-Sources are two CSV batches; a Spark ingestion job lands them in MinIO as Parquet, under Iceberg tables, versioned by the Nessie catalog.
-
-From that lake two engines read the same tables: Trino for the BI branch on top, Spark for ML at the bottom, feeding Jupyter. MLflow is the violet layer that records what each model learned.
-
-Green outline means running and verified today, all boxes including the Superset dashboard. Say clearly: MinIO is the S3 API, so this is the same architecture, not a toy.
-
-Superset is the dashboard tool: it runs in the browser on port 8088 and reads Trino. Next to it, Airflow writes the hourly marts into Postgres and Streamlit answers ad-hoc questions on the same tables.
-
-One thing his drawing does not show is Vault. Every credential in the stack is issued per service: Nessie, MLflow and Trino each authenticate to Vault as themselves and receive only their own key. One sentence here; the detail belongs in the Q&A.
-
-**Handoff:** Khann Udomvirak takes slides 3–4.
-
-## Slide 3 — Recipe: Six pieces, assembled bottom-up — Khann Udomvirak
-
-Six pieces, bottom-up. You do not buy a lakehouse; you assemble it:
-
-- storage
-- table format
-- catalog
-- ingestion
-- compute
-- ML lifecycle
-
-Name the versions: Spark 3.5.9, Iceberg 1.11, Nessie 0.109, MLflow 3.17.2, Trino 484, Superset 4.1.2, Airflow 2.10.5.
-
-The role of each:
-
-- MinIO gives the S3 API.
-- Iceberg gives ACID tables on files.
-- Nessie gives Git-style commits to the whole warehouse.
-- Spark and Trino read the same data.
-- MLflow is the governance layer.
-
-In production you swap MinIO for S3 and local Spark for managed Spark without touching the notebook.
-
-He drew six boxes and no security box, so name the seventh piece out loud: Vault. It is not in the diagram because it stores no data — it stores credentials, and each service gets its own.
-
-## Slide 4 — The new four: What the four tools actually do — one speaker, about 1:45
-
-One person delivers this slide from start to finish. There is no handoff in the middle.
-
-Start with the answer: these four tools are open source, they read the same Iceberg table, and there is no Dremio and no Tableau in this path. Then take the four cards left to right.
-
-**1. Trino, port 8080.** The SQL engine. It reads Iceberg through Nessie, and it can join Postgres in the same query. Its MinIO key is read-only, so the BI path cannot change the lake.
-
-**2. Superset, port 8088, `admin` / `admin`.** The dashboard. Four charts: churn by contract, tenure group, internet service, and the mart version Airflow writes. A bootstrap script creates the connection, dataset, charts and dashboard, so there is nothing to build on stage.
-
-**3. Airflow, port 8085, `admin` / `admin`.** The schedule. The DAG `churn_marts` runs every hour. `extract` reads three aggregates from Trino, `load` writes them into Postgres. Each load clears its table first, so a rerun does not double count.
-
-**4. Streamlit, port 8501.** The question box. Pick a dimension, it runs one Trino query, and it shows the totals and the table. Good for a one-off question.
-
-The line to land: same table, four doors. Trino queries it, Superset and Streamlit show it, Airflow turns it into small Postgres tables. All of it reads the commit Spark wrote, so the dashboard and the model cannot disagree.
-
-Proof if he asks: 2,500 rows from Trino, four charts in Superset, 3, 4 and 3 rows from the DAG.
-
-The honest limit: these four are a second front end. Model tracking stays in MLflow.
-
-**Handoff:** after this slide one person has carried the new stack alone; the next speaker takes slides 5–6.
-
-## Slide 5 — The MLflow layer: From data version to model version — Chea Sela
-
-This is the slide that answers where MLflow fits.
-
-The lakehouse side has two Nessie commits: 2,000 rows that we train on, 2,500 rows that represent current data. The table name can carry a commit hash, so we train on the exact historical version.
-
-The exact hashes change on a fresh run, so the slide shows hash slots; read the live values from the notebook.
-
-Each run logs `training_nessie_commit`, the row count, and the metrics. The better model, `rf-100` with ROC AUC 0.799 against 0.785, becomes version 1 of `churn_classifier`, and the `champion` alias points at it. A serving job loads `models:/churn_classifier@champion`.
-
-If he asks why not a snapshot id: Nessie exposes only the snapshot for the current commit; the commit hash is the Git-like handle.
-
-## Slide 6 — Security: Who is allowed to read what — Chea Sela
-
-This answers his second question: where do credentials come from, and what does service to service actually mean.
-
-The three cards, left to right:
-
-- **One identity per service.** Vault is the only secret store. Nessie, MLflow and Trino each log in with their own AppRole and a one-hour token; the root token exists only in the init container, which exits.
-- **Read only its own secret.** Each policy allows `read` on one path - `secret/lakehouse/s3/nessie`, `.../mlflow` or `.../trino`. A denied read aborts the sidecar instead of rendering an empty key.
-- **Its own bucket, its own user.** MinIO gets `nessie-svc` and `mlflow-svc` limited to their own bucket, and `trino-svc` which can only read `warehouse`.
-
-Verified on the running stack: each role reads its own path and is denied a write; each key lists only its own bucket and is refused on the other. Trino reads the 2,500-row table through its own read-only key, and the same key is refused a write - which is the point: the reader cannot alter the lake.
-
-The second half of service to service is that a credential is never permanent. A service gets one with an expiry and it dies on its own - one command shows it: the nessie identity is exchanged for a credential that expires in 20 minutes, still lists `warehouse`, is refused on `mlflow`, and is revoked.
-
-The honest part: this is dev mode on a laptop, the MinIO admin pair is still a bootstrap value from `.env`, nothing rotates automatically, and production adds rotation, revocation and service-to-service TLS.
-
-**Handoff:** Theng Sivchheng takes slides 7–8.
-
-## Slide 7 — Demo: Four minutes, four stops — Theng Sivchheng
-
-Demo script.
-
-Double-click `start.bat`: it starts Docker Desktop if needed, brings up the stack, waits for health, makes sure the two data versions are loaded, seeds the Superset dashboard, and opens the UIs. It does not open the deck - double-click it and press `Alt+F5`.
-
-If you reset first, MLflow starts empty: open Jupyter and **Run All** once to recreate the two runs and the `v1` champion; the saved outputs are refreshed.
-
-If the stack was preserved, the two runs are already loaded, so just open Jupyter to show them and do **not** Run All.
-
-In MLflow: experiment `churn-lakehouse-exact-stack`, open a run. **Parameters** shows `training_nessie_commit`; **Metrics** compares ROC AUC; **Models** shows `churn_classifier` and the `champion` alias.
-
-At about 3:30 open Superset on port 8088 (`admin` / `admin`) and show **Churn Dashboard (Trino)**: churn by contract, tenure, and internet, all queried live from the same Iceberg table.
-
-Then show the federated query in one statement:
-
-```sql
-SELECT * FROM postgresql.public.mart_churn_by_contract;
-```
-
-That is Trino reading the Airflow-written Postgres marts in the same session as the lake. The first build takes several minutes; later runs are cached.
-
-The stack provisions its own identities on start: Vault issues each service a role, and MinIO gets a matching bucket-scoped user. There is nothing extra to click.
-
-## Slide 8 — Q&A: Questions we expect — Theng Sivchheng, then all four
-
-Close with the three likely questions and the one-liner: MLflow does not replace the lakehouse; it makes the lakehouse auditable. Question 2 on the slide is deliberately short: identity got its own slide, so the detail is on slide 6 and this card only names it.
-
-If he asks about the dashboard box, say it is delivered: Superset runs in the browser on 8088, four charts seeded automatically, all served by Trino from the same Iceberg table.
-
-If he asks about **Vault**, the deck already covers it on slide 6; if the stack is still up and he wants proof, open <http://localhost:8200> and sign in with the token `lakehouse-dev-root`. Auth Methods -> approle lists one role per service; `lakehouse-s3-nessie`, `lakehouse-s3-mlflow` and `lakehouse-s3-trino` are three read-only policies pointing at three separate secret paths. Nessie, MLflow and Trino each log in as themselves and read only their own key. The storage side matches: in MinIO's console the users are `nessie-svc`, restricted to the `warehouse` bucket, `mlflow-svc`, restricted to `mlflow`, and `trino-svc`, read-only on `warehouse` - none can touch another's bucket or write where it should not. If he asks whether the credential is temporary, run `docker compose run --rm --no-deps --entrypoint sh minio-provision /temp-creds-demo.sh`: it issues a credential that expires in 20 minutes and shows that it is still refused on the other bucket. Then say the honest part: this is dev mode on a laptop, the MinIO admin pair is still a bootstrap value, nothing rotates automatically, and rotation, revocation and service-to-service TLS are the production story.
-
-If he asks about scale, the same compose file is the recipe; managed services replace the local ones one by one, and the notebook proves the code does not change.
-
-If he asks, **“What are you actually building?”** say:
-
-> We are building a versioned storage system. The churn data is only the test load: it lets us prove that the same table can serve a dashboard and train a model, and that MLflow can trace the model back to the exact data version.
-
-If he asks whether the data is real: no, it is deterministic synthetic data. The point is the system and the traceability, not churn-prediction accuracy.
-
-## If he asks about the streaming path
-
-The production drawing has a second path: change events from the five services
-go through Kafka into Iceberg, then to Trino and reports. That path exists here
-as the `stream` profile. One Kafka broker receives five topics, `sos`,
-`garage`, `booking`, `billing` and `subscription`, and a Spark micro-batch job
-appends each topic to its own Iceberg table. Each batch is one Nessie commit, so
-the commit hash is a version of the event history, the same handle MLflow logs
-for a trained model. The producer is synthetic. The stream profile also
-includes a Kafka Connect worker with Debezium connectors for a real database,
-with the REST API on port 8083, and the Spark job normalizes both the synthetic
-event and the Debezium envelope before writing to Iceberg. It was tested with
-temporary PostgreSQL, MySQL and MongoDB sources. Be honest that the five source
-databases and Elasticsearch are drawn but not run by this repo on this laptop.
+---
+
+## Slide 1 - ALL STACKS: One lakehouse, every stack, live
+
+*On screen: five lanes on the left (DATA, COMPUTE + BI, MLFLOW, IDENTITY + EXPIRY,
+STREAM), the two target drawings top right, a verified-live banner, and a strip of ten
+screenshots across the bottom.*
+
+*Time: about 6:00, then the live demo.*
+
+### Opening (Sotheara, 0:20)
+
+> This is the completed picture. We started with the paper's drawing and the MLflow
+> question, and we kept building until every box we talk about is a real open-source
+> component in one Docker Compose stack. Nothing here is a mock-up. The five lanes on
+> the left are what runs; the drawings on the right show how this piece fits the wider
+> target design.
+
+### DATA lane (Sotheara, 0:35)
+
+> Start at the top left. Two CSV batches are ingested by a Spark job into MinIO, written
+> as Parquet under Apache Iceberg tables, and cataloged by Nessie. The first batch is
+> 2,000 rows and the second brings it to 2,500, so there are two Nessie commits. That
+> commit history is what lets MLflow point back to an exact data version.
+>
+> MinIO is the S3 API, so the same code would run against S3 in production. Spark 3.5.9,
+> Iceberg 1.11 and Nessie 0.109 are the pinned versions.
+
+### COMPUTE + BI lane (Sotheara, 0:35)
+
+> From the same lake, Trino 484 is the SQL engine. It reads Iceberg through Nessie and
+> can join the Postgres marts in one query. Its MinIO key is read-only, so the BI path
+> cannot change the lake.
+>
+> Superset 4.1.2 serves four charts on port 8088: churn by contract, tenure group,
+> internet service, and the mart version Airflow writes. Streamlit on 8501 is the
+> question box: pick a dimension, get one Trino query and a table. Airflow 2.10.5 runs
+> the hourly `churn_marts` DAG: `extract` reads three aggregates from Trino, `load`
+> writes them to Postgres. On this run the marts hold 3, 4 and 3 rows.
+>
+> The line to land: same table, four doors. Trino queries it, Superset and Streamlit
+> show it, Airflow turns it into Postgres marts. There is no Dremio and no Tableau in
+> this path.
+
+### MLFLOW lane (Udomvirak, 0:45)
+
+> This is the lane that answers the original MLflow question. Spark reads the same
+> Iceberg table through Nessie and trains two models, `rf-100` and `rf-300`. JupyterLab
+> runs the notebook and keeps the outputs. MLflow 3.17.2 logs each run's parameters,
+> metrics, artifacts and the exact Nessie commit used for training: `rf-100` scores
+> ROC AUC 0.799 and `rf-300` scores 0.785.
+>
+> The better run becomes version 1 of `churn_classifier`, and the `champion` alias
+> points at it. A serving job loads `models:/churn_classifier@champion`. That is why
+> the commit is the bridge: the dashboard and the model read the same lake version, and
+> MLflow records which version each model learned from.
+
+### MLFLOW lane, modern tools in practice (Udomvirak, 0:45)
+
+> In practice, four tools carry the modern front end. Trino is the SQL layer. Superset
+> is the dashboard, seeded automatically with the connection, dataset, four charts and
+> dashboard. Airflow is the schedule, one DAG every hour into Postgres. Streamlit is
+> the ad-hoc question box.
+>
+> Proof points if asked: 2,500 rows from Trino, four charts in Superset, three marts of
+> 3, 4 and 3 rows from the DAG, and two runs in MLflow. The honest limit: these four are
+> a second front end. Model tracking stays in MLflow.
+
+### IDENTITY + EXPIRY lane (Sela, 1:30)
+
+> This lane merges the Vault and STS story into one line. There are two separate
+> questions: who is the service, and how long may its credential act.
+>
+> Vault 2.2.2 answers the first. `vault-init` writes one policy and one AppRole for each
+> of Nessie, MLflow and Trino. Each sidecar logs in with its own `role_id` and
+> `secret_id`, gets a one-hour token with a read-only policy, and renders only its own
+> path under `secret/lakehouse/s3/<service>`. A denied read aborts the sidecar instead
+> of writing an empty key. The root token stays in `vault-init`, which exits before any
+> consumer starts.
+>
+> MinIO enforces the second half. `nessie-svc` writes `warehouse`, `mlflow-svc` writes
+> `mlflow`, and `trino-svc` reads `warehouse` only. A foreign bucket or a write returns
+> access denied, so each identity is refused outside its own scope.
+>
+> Then there is lifetime. `show_sts.sh` exchanges the Nessie identity for a MinIO service
+> account with a 20-minute expiry. The temporary key lists `warehouse`, is refused on
+> `mlflow`, and is then revoked. It is not AWS STS: it is a MinIO service account
+> issued with `mc admin user svcacct add --expiry`, and its rights cannot exceed its
+> parent. Same shape, short-lived, scoped and revocable; MinIO is the mechanism.
+>
+> Be honest about the limits: Vault is dev mode and in memory, nothing rotates
+> automatically, MinIO refuses an expiry under 15 minutes, the MinIO root pair remains
+> as one bootstrap secret, and everything is plain HTTP on localhost. Production adds
+> renewal, scheduled rotation, revocation on demand and TLS.
+
+### STREAM lane and the drawings (Sivchheng, 0:35)
+
+> The bottom lane is optional and separate: Debezium through Kafka Connect, one Kafka
+> broker in KRaft mode with five owner topics, a Spark micro-batch that writes each
+> topic to its own Iceberg table with one Nessie commit per batch, and Trino can read
+> those tables. It needs `--profile stream` and is not part of the normal demo.
+>
+> The two drawings at the top right are the target architecture. The left one is
+> microservices and source databases; the right one is production, including search
+> and monitoring. Built here is the data-warehouse band, the modern BI tools, MLflow,
+> Vault identity and the optional stream. Elasticsearch, the Spring Boot services,
+> Traefik, RabbitMQ, K3s, Prometheus, cAdvisor, Grafana and five live source databases
+> are target design only. Never claim they are running.
+
+### Screenshots and proof (Sivchheng, 0:25)
+
+> Along the bottom are ten screenshots from the running stack: the launchpad, Superset's
+> four-chart dashboard, the Airflow DAG, Streamlit, the two MLflow runs, JupyterLab, the
+> MinIO warehouse, the Vault dashboard, the Trino UI and the Nessie REST API. The banner
+> carries the numbers we can show live: 2,500 rows, two commits, two runs, four charts,
+> 3/4/3 marts, three AppRoles, and a 20-minute key that was revoked.
+>
+> The launchpad on 8070 signs in to Superset, Airflow, MinIO and Vault, so the demo has
+> no password typing. Read the full-screen repo README for the same screenshots at full
+> size and both target drawings at full resolution.
+
+### Close (Sivchheng, 0:15)
+
+> Vault answers who the service is; MinIO answers how long it may act; MLflow makes
+> every model traceable to its data. One stack, every box live, and no password in a
+> file. Thank you. Questions?
+
+---
+
+## Live demo route (about 4 minutes, four stops)
+
+Use this after the slide, or if someone asks to see it.
+
+1. **Launchpad, <http://localhost:8070>.** One page for every UI. Click Superset first:
+   it opens as `Lakehouse Admin`; the auto-login is in `conf/superset/superset_config.py`
+   and can be disabled with `SUPERSET_AUTO_LOGIN=0`.
+2. **Superset dashboard.** Show the four charts on port 8088. Open the SQL Lab or Trino
+   for the federated query:
+   `SELECT * FROM postgresql.public.mart_churn_by_contract;`
+   That is Trino reading the Airflow-written Postgres marts in the same session as the
+   lake.
+3. **MLflow and JupyterLab.** Experiment `churn-lakehouse-exact-stack`, open a run:
+   Parameters shows `training_nessie_commit`; Metrics compares ROC AUC; Models shows
+   `churn_classifier` with the `champion` alias. If the stack was reset, run the notebook
+   with **Run All** once. If it was preserved, do not run it again; just show the saved
+   runs and outputs.
+4. **Vault and the temporary credential.** Open Vault from the launchpad's **Open Vault**
+   button, which lands signed in through `/login/vault`. Auth Methods lists one AppRole
+   per service; each policy reads one secret path. Run `./show_sts.sh` (or
+   `show_sts.bat`): it issues a 20-minute MinIO service account, lists `warehouse`,
+   gets denied on `mlflow`, and revokes it.
+
+The first build takes several minutes; later runs are cached. On an 8 GB laptop, avoid
+running the full stream profile next to the modern profile and MLflow. To change the
+temporary key lifetime, pass `TTL="30 minutes"` to the Compose action; MinIO rejects
+anything under 15 minutes.
+
+---
+
+## Q&A: short answers
+
+Keep these to two sentences. If the question needs more, it is a follow-up conversation.
+
+**"What is actually running versus target design?"**
+Running: MinIO, Iceberg, Nessie, Spark, JupyterLab, MLflow, Trino, Superset, Airflow,
+Streamlit, Postgres, Vault, the launchpad, and the optional Kafka, Kafka Connect and
+producer in the stream profile. Not running: Elasticsearch, the Spring Boot search API
+and indexer, Traefik, RabbitMQ, K3s, Prometheus, cAdvisor, Grafana, and five live source
+databases. They are drawn as the wider target only.
+
+**"Why a Nessie commit instead of an Iceberg snapshot id?"**
+Nessie exposes only the snapshot that belongs to the current commit, so the commit hash
+is the Git-like handle and survives branches. The same hash is logged in MLflow as
+`training_nessie_commit`, which makes the model reproducible from data to registry.
+
+**"What would change in production?"**
+Managed services replace the local ones one by one: MinIO becomes S3, local Spark becomes
+managed Spark, and the notebook code does not change. The identity layer is already per
+service; production adds scheduled rotation, revocation, real Vault storage and mTLS.
+
+**"Is this AWS STS?"**
+No. It is a MinIO service account created with `mc admin user svcacct add --expiry`, and
+its permissions are inherited from the parent user. Same idea as STS, short-lived, scoped
+and revocable, but the mechanism is MinIO's, not `AssumeRole`.
+
+**"Why 20 minutes and not 15?"**
+MinIO refuses any expiry under 15 minutes and rounds down, so an exact 15 can be rejected
+once a second has passed. Twenty leaves a margin and still fits in a demo.
+
+**"What stops the temporary key from reading the other bucket?"**
+The same policy the parent user already had. A service account cannot exceed its parent,
+so the temp key reaches `warehouse` and nothing else; `mlflow` returns AccessDenied.
+
+**"What happens when the 20 minutes run out?"**
+MinIO stops accepting the key. The demo also revokes it explicitly, so nothing is left
+behind either way.
+
+**"Why have Vault at all if MinIO enforces the bucket?"**
+They enforce different things. Vault decides who may read which secret and gives each
+service a lease; MinIO decides which bucket that identity may touch. Two independent
+enforcement points is the point.
+
+**"Is the root account still around?"**
+Yes, and we say so. MinIO's root pair comes from `.env` because the server needs it to
+start; it is used to issue and revoke the temporary credential, and no application reads
+it. Vault's root token exists only in `vault-init`, which exits before consumers start.
+
+**"If he asks about Vault, where do I click?"**
+Open <http://localhost:8070/login/vault> or use the launchpad button; it lands signed in
+as root through the launchpad origin. Auth Methods -> approle lists one role per service:
+`lakehouse-s3-nessie`, `lakehouse-s3-mlflow` and `lakehouse-s3-trino`. In MinIO's console
+the users are `nessie-svc` (rw on `warehouse`), `mlflow-svc` (rw on `mlflow`) and
+`trino-svc` (ro on `warehouse`).
+
+**"Why did the dashboard change from the old demo?"**
+The old path used Dremio and Tableau. This version uses Trino as the SQL engine and
+Superset for the dashboard, plus Streamlit for ad-hoc questions and Airflow for the
+hourly Postgres marts. Superset is seeded by a script, so there is no workbook to open.
+
+**"Does the lakehouse demo still work the same?"**
+Yes. Same 2,500 rows, same Nessie `main`, same dashboard and model. The credential path
+changed, and the modern front end is new; the data path did not.
+
+**"What are you actually building?"**
+A versioned storage system. The churn data is only the test load: it lets us prove that
+the same table can serve a dashboard and train a model, and that MLflow can trace the
+model back to the exact data version.
+
+**"Is the data real?"**
+No, it is deterministic synthetic data. The point is the system and the traceability, not
+churn-prediction accuracy.
+
+**"Where is the code?"**
+`github.com/ThearaGithub/mlflow-exact-stack-v2` on `main`. The deck and this script are
+in `presentation/`, the live screenshots are in `assets/screenshots/`, and the temporary
+credential demo is `show_sts.sh` plus `setup/temp_creds_demo.sh`.
+
+---
+
+## If you reset first
+
+`reset.sh` / `reset.bat` wipes every Docker volume, including MLflow's database and the
+notebook outputs. Start again with `./start.sh` or `start.bat`. On a fresh machine or
+after a reset, MLflow is empty: open
+<http://localhost:8888/lab/tree/notebooks/lakehouse_mlflow.ipynb> and click **Run All**
+once. That creates `rf-100` and `rf-300` and makes v1 the `champion` alias. If you click
+**Run All** again, it adds versions and moves the champion.
 
 ## One-line close
 
-> MLflow does not replace the lakehouse — it makes every model traceable to its data.
+> MLflow does not replace the lakehouse. It makes every model traceable to its data.
