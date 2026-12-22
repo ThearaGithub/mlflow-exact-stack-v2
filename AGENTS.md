@@ -9,12 +9,12 @@ There is no unit-test suite and no linter config. The Docker checks below are th
 ## Commands
 
 ```bash
-"Modern Demo.bat"        # Windows launcher: up --build, wait for UIs, ingest if the lakehouse is empty, run the DAG once, seed Superset, open tabs
-"Reset Demo.bat"         # destructive: down -v on both profiles, wipes all 14 volumes
-"Show STS.bat"           # temporary-credential demo against a LIVE stack
-./start.sh         # Linux launcher, same steps as Modern Demo.bat
-./reset.sh          # Linux reset, same steps as Reset Demo.bat
-./show_sts.sh            # Linux temporary-credential demo, same as Show STS.bat
+"start.bat"        # Windows launcher: up --build, wait for UIs, ingest if the lakehouse is empty, run the DAG once, seed Superset, open tabs
+"reset.bat"         # destructive: down -v on both profiles, wipes all 14 volumes
+"show_sts.bat"           # temporary-credential demo against a LIVE stack
+./start.sh         # Linux launcher, same steps as start.bat
+./reset.sh          # Linux reset, same steps as reset.bat
+./show_sts.sh            # Linux temporary-credential demo, same as show_sts.bat
 
 docker compose --profile modern up -d --build
 docker compose --profile modern config                          # 17 services / 13 volumes
@@ -49,7 +49,7 @@ UIs, all bound to localhost: Trino `:8080` (no auth), Superset `:8088` (`admin`/
 ## Layout
 
 - `docker-compose.yml`: 10 services / 9 volumes plain (ML core), 17 / 13 with `--profile modern`, 13 / 10 with `--profile stream` (the base services plus Kafka, Kafka Connect and the producer). Seven services carry `profiles: ["modern"]` (Trino, its creds sidecar, Postgres, Superset, `superset-bootstrap`, Airflow, Streamlit) and three carry `profiles: ["stream"]` (Kafka, `kafka-connect`, producer), so plain `up` omits them on purpose; the launcher passes `modern`. Combine both profiles only if memory allows, since `--profile stream` alone has no Trino.
-- `jobs/ingest.py`: two batches -> two Nessie commits (2,000 then 2,500 rows, asserted). `jobs/make_data.py` regenerates the CSVs; `state/ingest_summary.json` holds the last commit hashes. `Modern Demo.bat` runs it when `iceberg.lakehouse.churn_features` is missing, never when the table already exists, so a reset no longer leaves every Trino dashboard on an empty lakehouse.
+- `jobs/ingest.py`: two batches -> two Nessie commits (2,000 then 2,500 rows, asserted). `jobs/make_data.py` regenerates the CSVs; `state/ingest_summary.json` holds the last commit hashes. `start.bat` runs it when `iceberg.lakehouse.churn_features` is missing, never when the table already exists, so a reset no longer leaves every Trino dashboard on an empty lakehouse.
 - Never restore the committed `state/ingest_summary.json` against a fresh Nessie (for example `git checkout -- state/ingest_summary.json`): notebook cell 3 reads that file for time travel, so the old hashes fail with `Commit '<hash>' not found`. A fresh ingest rewrites the file with the live hashes; after a reset run the launcher, and keep the rewritten file while that stack is up.
 - Modern profile code: `conf/trino/` (`config.properties`, `jvm.config`, `node.properties`, `catalog/{iceberg,postgresql}.properties`), `conf/superset/superset_config.py`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `setup/postgres_init.sql`, `setup/superset_bootstrap.py`. `conf/spark-defaults.conf` is shared by `spark-submit` and the Jupyter PySpark session.
 - Identity code: `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh` plus the `vault*` / `*-creds` services.
@@ -67,7 +67,7 @@ The two `architecture-*.drawio.png` files are the wider Autofik search target (E
 
 ## Rules that will bite
 
-- The stream profile is a separate memory mode: Kafka adds ~0.45 GB and the Spark streaming driver another ~0.7 GB. Stop MLflow (`docker stop lakehouse-exact-mlflow-1`) before the stream job on this laptop. Kafka keeps its data in the `kafka-data` volume. The stream services build on the base stack (Nessie, MinIO, Vault, Spark), so start the stack with `Modern Demo.bat` first; `up -d kafka kafka-connect search-producer` alone does not start those. `down` without `--profile stream` leaves the Kafka containers running, and `down -v` without it keeps `kafka-data`; the reset and stop commands therefore name both profiles.
+- The stream profile is a separate memory mode: Kafka adds ~0.45 GB and the Spark streaming driver another ~0.7 GB. Stop MLflow (`docker stop lakehouse-exact-mlflow-1`) before the stream job on this laptop. Kafka keeps its data in the `kafka-data` volume. The stream services build on the base stack (Nessie, MinIO, Vault, Spark), so start the stack with `start.bat` first; `up -d kafka kafka-connect search-producer` alone does not start those. `down` without `--profile stream` leaves the Kafka containers running, and `down -v` without it keeps `kafka-data`; the reset and stop commands therefore name both profiles.
 - `kafka_to_iceberg.py` runs in the foreground (`awaitTermination`) and commits every 15 seconds; it does not exit on its own. Stop it with Ctrl+C. Progress is checkpointed under `/workspace/state/checkpoints/kafka_to_iceberg` (that path is gitignored), so a restart resumes rather than replaying. Trino is not in the stream profile, so reading the event tables needs the modern profile too.
 - Debezium's entrypoint overrides several `CONNECT_` vars from bare ones: set `BOOTSTRAP_SERVERS`, `GROUP_ID`, `CONFIG_STORAGE_TOPIC`, `OFFSET_STORAGE_TOPIC`, `STATUS_STORAGE_TOPIC`, `REST_HOST_NAME`, `ADVERTISED_HOST_NAME`, `HEAP_OPTS` bare, and replication factors as `CONNECT_*_REPLICATION_FACTOR=1` (the single broker rejects the default 3). Default Debezium topics are `<topic.prefix>.<schema>.<table>`, not the five bare owner names, so route them with RegexRouter or change `SOURCES`. `kafka_to_iceberg.py` normalizes both shapes: `source` from the Kafka topic, Debezium `c`/`u`/`d`/`r` mapped to `I`/`U`/`D`/`I`, `record_id` from `record_id`/`id`/`_id` in `after` then `before` then the Kafka key, `payload` from `after` then `before` (MongoDB `after` is a JSON string; its deletes have null `before` and `after` so payload is null and `record_id` comes from key `{"id":"..."}`), `event_ts` from `ts_ms`, and `event_id` from `topic-partition-offset`; the flat producer fields still take precedence. MySQL emits DDL events with no `op`, so they are filtered out. MongoDB needs a replica set, `mongodb.connection.string` with `?replicaSet=rs0`, `database.include.list` and `collection.include.list`, and no schema history topic. All five owner topics must exist before the Spark job starts, because the Kafka source fails with `UnknownTopicOrPartitionException` if any subscribed topic is missing; starting `search-producer` once creates them.
 - The Kafka connector comes from `--packages` at submit time, so the first run needs Maven and takes about a minute. The jars are cached in the container's Ivy cache afterwards. `spark-defaults.conf` is unchanged, so the notebook and `ingest.py` do not pay that cost.
@@ -101,13 +101,13 @@ The two `architecture-*.drawio.png` files are the wider Autofik search target (E
 
 ## Service-to-service identity (what the teacher asked for)
 
-Built: dev-mode Vault, one AppRole + one read-only KV path + one bucket-scoped MinIO user per consumer (`nessie-svc` rw on `warehouse`, `mlflow-svc` rw on `mlflow`, `trino-svc` ro on `warehouse`), plus `*-creds` sidecars that render only their own key. `Show STS.bat` / `temp_creds_demo.sh` exchange a service identity for a MinIO service account with an expiry that cannot exceed its parent's rights, then revoke it.
+Built: dev-mode Vault, one AppRole + one read-only KV path + one bucket-scoped MinIO user per consumer (`nessie-svc` rw on `warehouse`, `mlflow-svc` rw on `mlflow`, `trino-svc` ro on `warehouse`), plus `*-creds` sidecars that render only their own key. `show_sts.bat` / `temp_creds_demo.sh` exchange a service identity for a MinIO service account with an expiry that cannot exceed its parent's rights, then revoke it.
 
 Not built, so never describe it as existing: rotation, revocation beyond the demo, dynamic secrets, mTLS, orchestrator-delivered credentials. The MinIO root pair serves only `minio`/`minio-init`.
 
 ## Do not delete, do not restore
 
-Keep `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh`, `superset_bootstrap.py`, `conf/trino/`, `conf/superset/`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `Show STS.bat` and the `vault*`/`*-creds` services: they implement the requested Vault work and the four tools. If a task seems to require removing them, stop and ask; a stale clone can make them look absent, so check `git show origin/main:<path>` first.
+Keep `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh`, `superset_bootstrap.py`, `conf/trino/`, `conf/superset/`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `show_sts.bat` and the `vault*`/`*-creds` services: they implement the requested Vault work and the four tools. If a task seems to require removing them, stop and ask; a stale clone can make them look absent, so check `git show origin/main:<path>` first.
 
 The Dremio + Tableau branch was removed on purpose on 2026-12-10 (owner's decision). Do not restore `Start Demo.bat`, `Tableau_Churn_Dashboard.twb`, `Tableau Driver/`, `setup/dremio_*.ps1` or a `dremio` profile. Both decks and the script now say Trino/Superset; `Lakehouse_Explainer.png` still draws the old diagram, which is the one known mismatch.
 

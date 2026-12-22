@@ -61,7 +61,7 @@ CSV -> Spark -> Iceberg (MinIO) -> Nessie catalog
              Airflow hourly ETL -> Postgres marts -> Superset
 ```
 
-Windows: double-click **`Modern Demo.bat`** (starts Docker, brings the stack up,
+Windows: double-click **`start.bat`** (starts Docker, brings the stack up,
 waits for the four UIs, seeds Superset, opens the tabs). Manual equivalent:
 
 ```bash
@@ -211,7 +211,7 @@ sends a flat event (`event_id`, `source`, `op`, `record_id`, `event_ts`,
 `payload`). The Spark job also accepts the Debezium envelope, so a real
 connector can replace the producer on a topic.
 
-Start it with the base stack already running (`Modern Demo.bat`). On this
+Start it with the base stack already running (`start.bat`). On this
 laptop, stop MLflow first to free memory:
 
 ```bash
@@ -390,7 +390,7 @@ for asking questions.
 
 **Start here:** open **`START HERE.md`**; it has the logins and the click order.
 
-Double-click **`Modern Demo.bat`** on Windows, or run **`./start.sh`** on
+Double-click **`start.bat`** on Windows, or run **`./start.sh`** on
 Linux. It starts the modern profile up, waits for Trino, Airflow, Superset and
 Streamlit, runs the Spark ingest job if the lakehouse has no Iceberg table yet,
 runs the `churn_marts` DAG once so the Postgres marts exist, seeds the Superset
@@ -414,7 +414,7 @@ again adds new runs and moves the `champion` alias; reset first for a clean
 version-1 demo.
 
 The first run downloads images and builds the Spark image (roughly 2 GB, several
-minutes). Later runs are cached. `Reset Demo.bat` is the only utility, and
+minutes). Later runs are cached. `reset.bat` is the only utility, and
 forced ingestion is a manual command below.
 
 ### Linux
@@ -454,7 +454,7 @@ docker compose --profile modern --profile stream down
 docker compose --profile modern --profile stream down -v
 ```
 
-`Modern Demo.bat` runs ingestion only when the `iceberg.lakehouse.churn_features`
+`start.bat` runs ingestion only when the `iceberg.lakehouse.churn_features`
 table is missing, so an existing lakehouse is never loaded twice. To force a
 rerun, use the `spark-submit` command above; to wipe all volumes, use the reset
 command below.
@@ -509,7 +509,7 @@ version handle is the catalog commit.
 
 ## Reset
 
-Double-click **`Reset Demo.bat`** on Windows, or run **`./reset.sh`** on
+Double-click **`reset.bat`** on Windows, or run **`./reset.sh`** on
 Linux. On a shell, run:
 
 ```bash
@@ -525,7 +525,7 @@ the seven Vault volumes (`approle-nessie`, `approle-mlflow`, `approle-trino`, `s
 `s3-creds-mlflow`, `s3-creds-trino`, `s3seed`); a stack created before these
 volumes existed can also leave an unused `vault-creds` volume, which `down -v`
 removes; Vault is in-memory and starts empty anyway. The notebook's saved
-outputs stay in the file. `Modern Demo.bat` reloads the data; click Run All once
+outputs stay in the file. `start.bat` reloads the data; click Run All once
 after the reset to recreate the two runs and v1. A reset creates new Nessie
 commit hashes; slide 5 uses hash slots, so it stays valid - read the live values
 from the notebook or MLflow (the row counts and metrics are deterministic).
@@ -533,7 +533,7 @@ Superset's dashboard is re-seeded by `superset-bootstrap` on the next start.
 
 ## Troubleshooting
 
-- **`docker compose` cannot connect** - `Modern Demo.bat` starts Docker
+- **`docker compose` cannot connect** - `start.bat` starts Docker
   Desktop if it is installed. If it still fails, open Docker Desktop, wait for
   the engine, and run it again.
 - **S3 access breaks after restarting Vault** — Vault keeps its store in memory, so
@@ -550,7 +550,7 @@ Superset's dashboard is re-seeded by `superset-bootstrap` on the next start.
   `AIRFLOW_PORT`, `STREAMLIT_PORT`, `TRINO_PORT` or `PG_PORT` in a `.env` file
   next to `docker-compose.yml`.
 - **Notebook says `state/ingest_summary.json` is missing** - run the manual
-  `spark-submit` command above. `Modern Demo.bat` loads the data
+  `spark-submit` command above. `start.bat` loads the data
   automatically when it is missing.
 - **MLflow returns `Invalid Host header`** — the compose file already allows
   the `mlflow:5000` host used inside the Docker network. If you change the
@@ -600,9 +600,9 @@ MLflow Exact Stack V2/
 ├── dags/churn_marts.py         hourly Trino -> Postgres marts
 ├── assets/                     logos and UI screenshots
 ├── Dockerfile.producer         producer image
-├── Modern Demo.bat             the launcher: modern profile + all four UIs
-├── Reset Demo.bat              wipe all Docker volumes
-├── Show STS.bat                temporary-credential demo against a live stack
+├── start.bat                   the launcher: modern profile + all four UIs
+├── reset.bat                   wipe all Docker volumes
+├── show_sts.bat                temporary-credential demo against a live stack
 ├── start.sh              the same launcher for Linux
 ├── reset.sh               the same full reset for Linux
 ├── show_sts.sh                 the same temporary-credential demo for Linux

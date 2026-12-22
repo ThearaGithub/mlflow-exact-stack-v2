@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux reset: same steps as "Reset Demo.bat".
+# Linux reset: same steps as "reset.bat".
 # Stops both profiles and removes every named volume, Kafka data included.
 set -euo pipefail
 cd "$(dirname "$0")"
