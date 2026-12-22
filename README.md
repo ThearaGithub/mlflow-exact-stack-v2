@@ -25,6 +25,36 @@ The data path is real: the table is stored in object storage, cataloged by
 Nessie, and read by Spark. MLflow is the added layer that records which exact
 data version each model learned from.
 
+## Logos
+
+School logos from the title slide:
+
+<p>
+  <img src="assets/rupp_logo.png" alt="RUPP" width="64" height="64">
+  <img src="assets/fe_logo.png" alt="FE" width="64" height="64">
+  <img src="assets/dse_logo.png" alt="DSE" width="64" height="64">
+</p>
+
+Stack logos used on the slides:
+
+<p>
+  <img src="assets/logos/minio.png" alt="MinIO" width="44" height="44">
+  <img src="assets/logos/iceberg.png" alt="Iceberg" width="44" height="44">
+  <img src="assets/logos/nessie.png" alt="Nessie" width="44" height="44">
+  <img src="assets/logos/spark.png" alt="Spark" width="44" height="44">
+  <img src="assets/logos/jupyter.png" alt="Jupyter" width="44" height="44">
+  <img src="assets/logos/mlflow.png" alt="MLflow" width="44" height="44">
+  <img src="assets/logos/trino.png" alt="Trino" width="44" height="44">
+  <img src="assets/logos/superset.png" alt="Superset" width="44" height="44">
+  <img src="assets/logos/airflow.png" alt="Airflow" width="44" height="44">
+  <img src="assets/logos/streamlit.png" alt="Streamlit" width="44" height="44">
+  <img src="assets/logos/postgres.png" alt="Postgres" width="44" height="44">
+  <img src="assets/logos/vault.png" alt="Vault" width="44" height="44">
+  <img src="assets/logos/kafka.png" alt="Kafka" width="44" height="44">
+  <img src="assets/logos/debezium.png" alt="Debezium" width="44" height="44">
+  <img src="assets/logos/mongodb.png" alt="MongoDB" width="44" height="44">
+</p>
+
 ## Preview
 
 Real screenshots of the running stack, taken from the browser on 2026-12-22.
