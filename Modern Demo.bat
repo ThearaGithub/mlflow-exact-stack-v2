@@ -45,7 +45,7 @@ if errorlevel 1 goto fail
 :lakehouse_ready
 
 echo [5/6] Seeding the Superset dashboard if it is not there yet...
-docker compose --profile modern up -d superset-bootstrap
+docker compose --profile modern run --rm superset-bootstrap
 if errorlevel 1 goto fail
 
 echo [6/6] Opening the UIs...
