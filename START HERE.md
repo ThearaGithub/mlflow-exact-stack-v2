@@ -9,7 +9,9 @@ Keep the whole folder together; every path is relative.
 
 - Docker Desktop is installed with the WSL2 backend. Start it and wait for the engine.
 - Allow about 10 GB free disk for the first image pull.
-- Ports `5000`, `8080`, `8085`, `8088`, `8200`, `8501`, `8888`, `9000`, `9001`, `19120`, and `5433` must be free.
+- Ports `5000`, `8080`, `8085`, `8088`, `8200`, `8501`, `8888`, `9000`,
+  `9001`, `19120`, and `5433` must be free. The optional stream profile also
+  uses `8083` (Kafka Connect).
 
 ## 1. Reset only if reusing old data
 
@@ -141,7 +143,7 @@ then into Iceberg. It is not part of the usual demo, and it does not run with
 the full modern profile on this laptop (too much memory).
 
 ```powershell
-docker compose --profile stream up -d --build kafka search-producer
+docker compose --profile stream up -d --build kafka kafka-connect search-producer
 docker compose --profile stream exec spark spark-submit --master "local[2]" --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9 /workspace/jobs/kafka_to_iceberg.py
 ```
 
@@ -150,6 +152,15 @@ Five tables appear in `lakehouse`: `sos_events`, `garage_events`,
 one line per event; each 15-second batch is one Nessie commit.
 
 Watch the producer with `docker compose logs -f search-producer`.
+
+`kafka-connect` adds Debezium connectors for a real PostgreSQL, MySQL or MongoDB
+source (REST on <http://localhost:8083>). `search-producer` is optional: it
+exists to create the five topics and feed the synthetic events.
+
+The two `architecture-*.drawio.png` drawings show the wider search platform.
+This repo runs the data-warehouse path (Debezium -> Kafka -> Iceberg -> MinIO ->
+Trino). Elasticsearch, the Spring Boot services, Traefik, K3s and monitoring are
+target design only. `README.md` has the full table.
 
 The same profile includes a Kafka Connect worker with Debezium connectors for a
 real database (`docker compose --profile stream up -d --build kafka kafka-connect`).

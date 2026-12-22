@@ -57,7 +57,9 @@ UIs, all bound to localhost: Trino `:8080` (no auth), Superset `:8088` (`admin`/
 
 CSV -> Spark ingest -> Parquet + Iceberg in MinIO -> Nessie commits -> the same table read by Trino (Superset, Streamlit, and Airflow writing Postgres marts) and by Spark (Jupyter -> MLflow). Vault gives each consumer its own AppRole, its own KV path and its own bucket-scoped MinIO key.
 
-Pins: Spark 3.5.9, Iceberg 1.11.0, Nessie 0.109.0, MLflow 3.17.2, Superset 4.1.2, Airflow 2.10.5 (`Dockerfile.airflow`; the README table's Airflow 3.x is stale), Vault 2.2.2, `postgres:16-alpine`, Trino 476 by digest (the README table says 479; trust the compose pin comment), Debezium Connect 3.0.8.Final (built on Kafka 3.9.0, matching the 3.9.1 broker), plus MinIO/aws-cli digests. The MLflow assistant patch is tied to 3.17.2 and fails the build on a version bump.
+Pins: Spark 3.5.9, Iceberg 1.11.0, Nessie 0.109.0, MLflow 3.17.2, Superset 4.1.2, Airflow 2.10.5 (`Dockerfile.airflow`), Vault 2.2.2, `postgres:16-alpine`, Trino 476 by digest, Debezium Connect 3.0.8.Final (built on Kafka 3.9.0, matching the 3.9.1 broker), plus MinIO/aws-cli digests. The MLflow assistant patch is tied to 3.17.2 and fails the build on a version bump.
+
+The two `architecture-*.drawio.png` files are the wider Autofik search target (Elasticsearch, Spring Boot search API and indexer, Traefik, RabbitMQ, K3s, Prometheus/cAdvisor/Grafana, five live source databases). This repo runs the data-warehouse band only: Debezium/Kafka Connect -> Kafka -> Spark -> Iceberg -> MinIO -> Trino, plus Superset, Streamlit, Airflow marts and MLflow. Never describe the search side or the monitoring stack as running.
 
 ## Rules that will bite
 

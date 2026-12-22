@@ -59,7 +59,7 @@ Six pieces, bottom-up. You do not buy a lakehouse; you assemble it:
 - compute
 - ML lifecycle
 
-Name the versions: Spark 3.5.9, Iceberg 1.11, Nessie 0.109, MLflow 3.17.2, Trino 484, Superset 4.1.2, Airflow 2.10.5.
+Name the versions: Spark 3.5.9, Iceberg 1.11, Nessie 0.109, MLflow 3.17.2, Trino 476, Superset 4.1.2, Airflow 2.10.5.
 
 The role of each:
 
