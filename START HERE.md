@@ -40,8 +40,9 @@ Double-click `Modern Demo.bat`.
 It starts Docker Desktop if needed, brings up Vault, MinIO, Nessie, MLflow,
 Spark/Jupyter, Trino, Postgres, Superset, Airflow and Streamlit, creates the
 Iceberg table with the Spark ingest job when the lakehouse is empty (2,000 rows
-and then 2,500), seeds the Superset dashboard, and opens the tabs. The first run
-pulls images and can take several minutes.
+and then 2,500), runs the `churn_marts` DAG once so the Postgres marts exist,
+seeds the Superset dashboard, and opens the tabs. The first run pulls images and
+can take several minutes.
 
 ## 3. Superset (dashboards)
 
@@ -62,7 +63,8 @@ datasets, the charts and the dashboard, and running it again changes nothing.
 
 It pulls the three churn aggregates out of Trino with SQL and loads them into
 Postgres (`analytics` database), where Superset can read them instead of
-recomputing on every panel load. Run it once by hand:
+recomputing on every panel load. The launcher already ran it once. To run it
+by hand:
 
 ```powershell
 docker compose --profile modern exec airflow airflow dags test churn_marts

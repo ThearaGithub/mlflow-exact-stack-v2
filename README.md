@@ -92,7 +92,7 @@ load, and Superset needs a metadata store. One container, two databases
 | Compute engine (ML path) | Spark `local[2]` | 3.5.9 |
 | Notebooks | JupyterLab | 4.4+ |
 | Model lifecycle | **MLflow** tracking server + registry, artifacts in S3 | 3.17.2 |
-| Compute engine (BI path) | **Trino**, read-only on Iceberg through Nessie | 476 |
+| Compute engine (BI path) | **Trino**, read-only on Iceberg through Nessie | 484 |
 | Dashboards | **Superset** in the browser, 4 charts | 4.1.2 |
 | Scheduled ETL | **Airflow**, hourly Iceberg to Postgres marts | 2.10.5 |
 | Ad-hoc UI | **Streamlit** over the same Trino tables | 8501 |
@@ -393,7 +393,8 @@ for asking questions.
 Double-click **`Modern Demo.bat`** on Windows, or run **`./modern_demo.sh`** on
 Linux. It starts the modern profile up, waits for Trino, Airflow, Superset and
 Streamlit, runs the Spark ingest job if the lakehouse has no Iceberg table yet,
-seeds the Superset dashboard, and opens the tabs:
+runs the `churn_marts` DAG once so the Postgres marts exist, seeds the Superset
+dashboard, and opens the tabs:
 
 - Superset: <http://localhost:8088> (`admin` / `admin`)
 - Streamlit: <http://localhost:8501>
@@ -555,9 +556,14 @@ Superset's dashboard is re-seeded by `superset-bootstrap` on the next start.
 - **Docker Desktop struggles** - close other memory-heavy apps, or stop the
   MLflow container: it is the single heaviest one (about 1.4 GB).
 - **Superset shows the dashboard but no data** - the Trino connection needs the
-  Trino container healthy; check `docker compose ps` and re-run
-  `docker compose exec superset /app/docker-bootstrap.sh` (or start
-  `superset-bootstrap`) to re-seed.
+  Trino container healthy; check `docker compose ps` and re-seed with
+  `docker compose --profile modern run --rm superset-bootstrap`.
+- **The seed says the mart tables are not in Postgres yet** - on a fresh stack
+  the `churn_marts` DAG has not run, so the seed skips the fourth chart and
+  still creates the dashboard. Run
+  `docker compose --profile modern exec airflow airflow dags test churn_marts`,
+  then run the seed again to add the chart. Both launchers do this order for
+  you.
 
 ## Files
 

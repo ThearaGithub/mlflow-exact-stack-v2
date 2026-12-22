@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Linux launcher: same steps as "Modern Demo.bat".
 # Starts the modern profile, waits for the four UIs, loads the lakehouse when it
-# is empty, seeds the Superset dashboard, and opens the UIs when a desktop is
-# available.
+# is empty, runs the churn_marts DAG once, seeds the Superset dashboard, and
+# opens the UIs when a desktop is available.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,10 +12,10 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[1/5] Starting MinIO, Nessie, MLflow, Spark, Trino, Postgres, Superset, Airflow and Streamlit..."
+echo "[1/6] Starting MinIO, Nessie, MLflow, Spark, Trino, Postgres, Superset, Airflow and Streamlit..."
 docker compose --profile modern up -d --build
 
-echo "[2/5] Waiting for the four new UIs..."
+echo "[2/6] Waiting for the four new UIs..."
 python3 - <<'PY'
 import sys
 import time
@@ -44,17 +44,20 @@ for url in urls:
 print("Trino, Superset, Airflow and Streamlit are up.")
 PY
 
-echo "[3/5] Loading the lakehouse if it is empty..."
+echo "[3/6] Loading the lakehouse if it is empty..."
 if ! docker compose --profile modern exec -T trino trino \
     --execute "SELECT 1 FROM iceberg.lakehouse.churn_features LIMIT 1" >/dev/null 2>&1; then
   echo "  No iceberg.lakehouse.churn_features yet, running the Spark ingest job..."
   docker compose --profile modern exec -T spark spark-submit --master "local[2]" /workspace/jobs/ingest.py
 fi
 
-echo "[4/5] Seeding the Superset dashboard if it is not there yet..."
+echo "[4/6] Running the churn_marts DAG once to create the Postgres marts..."
+docker compose --profile modern exec -T airflow airflow dags test churn_marts
+
+echo "[5/6] Seeding the Superset dashboard..."
 docker compose --profile modern run --rm superset-bootstrap
 
-echo "[5/5] Opening the UIs..."
+echo "[6/6] Opening the UIs..."
 if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
   xdg-open http://localhost:8088/superset/dashboard/1/ >/dev/null 2>&1 || true
   xdg-open http://localhost:8501/ >/dev/null 2>&1 || true
