@@ -390,10 +390,10 @@ for asking questions.
 
 **Start here:** open **`START HERE.md`**; it has the logins and the click order.
 
-Double-click **`Modern Demo.bat`**. It starts Docker Desktop if it is not
-already running, brings the modern profile up, waits for Trino, Airflow,
-Superset and Streamlit, runs the Spark ingest job if the lakehouse has no
-Iceberg table yet, seeds the Superset dashboard, and opens the tabs:
+Double-click **`Modern Demo.bat`** on Windows, or run **`./modern_demo.sh`** on
+Linux. It starts the modern profile up, waits for Trino, Airflow, Superset and
+Streamlit, runs the Spark ingest job if the lakehouse has no Iceberg table yet,
+seeds the Superset dashboard, and opens the tabs:
 
 - Superset: <http://localhost:8088> (`admin` / `admin`)
 - Streamlit: <http://localhost:8501>
@@ -414,6 +414,20 @@ version-1 demo.
 The first run downloads images and builds the Spark image (roughly 2 GB, several
 minutes). Later runs are cached. `Reset Demo.bat` is the only utility, and
 forced ingestion is a manual command below.
+
+### Linux
+
+Install Docker Engine with the Compose v2 plugin, add your user to the `docker`
+group, then log out and in again. On Ubuntu:
+
+```bash
+sudo apt-get install docker.io docker-compose-v2
+sudo usermod -aG docker "$USER"
+```
+
+Then run `./modern_demo.sh` from this folder. Use `./reset_demo.sh` for a full
+reset and `./show_sts.sh` for the temporary-credential demo. The scripts are the
+same steps as the three `.bat` files.
 
 ### Manual commands
 
@@ -490,7 +504,8 @@ version handle is the catalog commit.
 
 ## Reset
 
-Double-click **`Reset Demo.bat`**, or run:
+Double-click **`Reset Demo.bat`** on Windows, or run **`./reset_demo.sh`** on
+Linux. On a shell, run:
 
 ```bash
 docker compose --profile modern --profile stream down -v
@@ -578,6 +593,9 @@ MLflow Exact Stack V2/
 ├── Modern Demo.bat             the launcher: modern profile + all four UIs
 ├── Reset Demo.bat              wipe all Docker volumes
 ├── Show STS.bat                temporary-credential demo against a live stack
+├── modern_demo.sh              the same launcher for Linux
+├── reset_demo.sh               the same full reset for Linux
+├── show_sts.sh                 the same temporary-credential demo for Linux
 ├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership
 ├── architecture-Production architecture.drawio.png              target drawing, search and warehouse
 ├── START HERE.md               the one-page guide for everyone
