@@ -92,9 +92,9 @@ load, and Superset needs a metadata store. One container, two databases
 | Compute engine (ML path) | Spark `local[2]` | 3.5.9 |
 | Notebooks | JupyterLab | 4.4+ |
 | Model lifecycle | **MLflow** tracking server + registry, artifacts in S3 | 3.17.2 |
-| Compute engine (BI path) | **Trino**, read-only on Iceberg through Nessie | 479 |
+| Compute engine (BI path) | **Trino**, read-only on Iceberg through Nessie | 476 |
 | Dashboards | **Superset** in the browser, 4 charts | 4.1.2 |
-| Scheduled ETL | **Airflow**, hourly Iceberg to Postgres marts | 3.x |
+| Scheduled ETL | **Airflow**, hourly Iceberg to Postgres marts | 2.10.5 |
 | Ad-hoc UI | **Streamlit** over the same Trino tables | 8501 |
 | Change capture (stream profile) | **Kafka** + **Kafka Connect** with Debezium connectors | Kafka 3.9.1, Debezium 3.0.8 |
 
@@ -214,7 +214,7 @@ connector can replace the producer on a topic.
 Start it:
 
 ```bash
-docker compose --profile stream up -d --build kafka search-producer
+docker compose --profile stream up -d --build kafka kafka-connect search-producer
 docker compose --profile stream exec spark spark-submit \
   --master "local[2]" \
   --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9 \
@@ -223,7 +223,8 @@ docker compose --profile stream exec spark spark-submit \
 
 Each micro-batch is one Nessie commit, so the commit hash versions the event
 history the same way the notebook's `training_nessie_commit` versions the
-churn table.
+churn table. `kafka-connect` is optional here; it is needed only for the
+Debezium section below.
 
 Check it:
 
@@ -318,6 +319,31 @@ the base stack, not next to the full modern profile on this 8 GB laptop. In the
 drawing this row is the bottom-right `Data warehouse` path: events in, Iceberg
 out, Trino and reports on top.
 
+### The two target drawings: what is built, what is not
+
+The two `architecture-*.drawio.png` files show the wider Autofik search
+platform: mobile and admin users reach a Spring Boot search API through Traefik
+and query Elasticsearch; PostgreSQL and MongoDB sources feed Debezium / Kafka
+Connect, Kafka feeds a Spring Boot indexer into Elasticsearch, and a separate
+analytics path takes selected Kafka events through Iceberg into MinIO or S3 and
+DuckDB or Trino for admin reports, on K3s with Prometheus, cAdvisor and Grafana.
+
+| Drawing box | In this repo |
+|---|---|
+| Debezium / Kafka Connect for PostgreSQL, MySQL and MongoDB | Built: `kafka-connect` in the stream profile, tested with temporary databases, one table each |
+| Apache Kafka change topics | Built: `kafka`, one KRaft broker, five owner topics (`sos`, `garage`, `booking`, `billing`, `subscription`) |
+| Iceberg sink / writer | Built: `jobs/kafka_to_iceberg.py` (Spark micro-batch, one Nessie commit per batch) |
+| Apache Iceberg + MinIO or S3 | Built: `warehouse` bucket, Nessie catalog, Parquet data files |
+| Trino and admin reports | Built: Trino, Superset, Streamlit and Airflow marts in Postgres (DuckDB is not used; Trino is the chosen engine) |
+| Model lifecycle on the same table | Built: MLflow records `training_nessie_commit` for each churn model |
+| Elasticsearch 8.x search index, Spring Boot search API and indexer, Traefik ingress, RabbitMQ | Not built. These are the search side of the target drawing. |
+| K3s, Prometheus, cAdvisor, Grafana | Not built. This repo runs one Docker Compose stack on a laptop and has no monitoring stack. |
+| Five live source databases | Not built. The repo uses two synthetic churn CSV batches and a synthetic event producer. |
+
+The data-warehouse path (bottom band of the production drawing) is the part this
+repo runs end to end. Say the rest is target design when presenting; do not
+claim Elasticsearch or the Spring Boot services are running.
+
 ### Optional: the AI assistant panel (beta)
 
 MLflow 3.17 ships an **Assistant** tab that can answer questions about the live
@@ -350,7 +376,7 @@ for asking questions.
   Postgres 0.04, Spark 0.10 - about **3.6 GB of containers**, host free RAM
   ~2.6 GB.
 - The stack is tuned for this machine: MLflow runs with one worker, Spark uses a
-  768 MB driver, Nessie a 512 MB heap and a 32 MB cache, Trino a 1 GB heap.
+  768 MB driver, Nessie a 512 MB heap and a 32 MB cache, Trino a 1100 MB heap.
 - The ML path (Spark, Jupyter, MLflow) stays up next to the modern profile. The
   MLflow container is the heaviest single box: stop it when you only need the
   BI path.
@@ -523,7 +549,9 @@ MLflow Exact Stack V2/
 ├── data/                       the two source batches (deterministic synthetic churn)
 ├── jobs/
 │   ├── make_data.py            regenerate the source batches
-│   └── ingest.py               Spark ingestion, two Nessie commits, time-travel check
+│   ├── ingest.py               Spark ingestion, two Nessie commits, time-travel check
+│   ├── produce_events.py       synthetic change events for the five owner topics
+│   └── kafka_to_iceberg.py     Spark micro-batch: five topics -> five Iceberg tables
 ├── notebooks/
 │   └── lakehouse_mlflow.ipynb  training, MLflow logging, champion alias, chart
 ├── state/ingest_summary.json   commit hashes + row counts from the last ingestion
@@ -539,14 +567,18 @@ MLflow Exact Stack V2/
 ├── setup/postgres_init.sql     analytics + superset databases
 ├── apps/streamlit/app.py       ad-hoc Trino queries in a browser
 ├── dags/churn_marts.py         hourly Trino -> Postgres marts
-├── assets/                     logos
+├── assets/                     logos and UI screenshots
+├── Dockerfile.producer         producer image
 ├── Modern Demo.bat             the launcher: modern profile + all four UIs
 ├── Reset Demo.bat              wipe all Docker volumes
+├── Show STS.bat                temporary-credential demo against a live stack
+├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership
+├── architecture-Production architecture.drawio.png              target drawing, search and warehouse
 ├── START HERE.md               the one-page guide for everyone
 ├── Presentation_Script.md      readable speaker notes / talk track
 ├── Lakehouse_Explainer.png     one-image visual explainer
 ├── MLflow_Exact_Stack_V2_Presentation.pptx   the 8-slide V2 deck
-├── STS&Vault.pptx              the 8-slide service-to-service follow-up deck
+├── STS&Vault.pptx              the 9-slide service-to-service follow-up deck
 ├── STS&Vault_Script.md         its speaker script, 5:00
 └── README.md
 ```
