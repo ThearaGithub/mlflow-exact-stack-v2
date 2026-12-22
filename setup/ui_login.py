@@ -10,9 +10,12 @@ Cookies on localhost are shared across ports, so the redirect lands logged in.
   /login/superset         log in as the Superset admin, open the dashboard
   /login/airflow          log in as the Airflow admin, open /home
   /login/minio            log in to the MinIO console, open /browser
+  /login/vault            seed Vault UI's browser token, open Vault at /ui/
+  /ui/... , /v1/...       reverse proxy to Vault so its UI shares this origin
 
-Vault's web UI keeps its token in browser storage, so it cannot be logged in
-from another port. The launchpad shows the token with a copy button instead.
+Vault's web UI keeps its token in browser storage (localStorage), which is per
+origin. Serving the Vault UI through this same origin lets /login/vault seed
+that storage and land logged in, without a copy/paste.
 
 Stdlib only. Demo only: it holds the well-known demo credentials and must stay
 on localhost, like the rest of this stack.
@@ -32,6 +35,7 @@ PORT = int(os.environ.get("UI_LOGIN_PORT", "8070"))
 SUPERSET_URL = os.environ.get("SUPERSET_URL", "http://superset:8088").rstrip("/")
 AIRFLOW_URL = os.environ.get("AIRFLOW_URL", "http://airflow:8080").rstrip("/")
 MINIO_URL = os.environ.get("MINIO_URL", "http://minio:9001").rstrip("/")
+VAULT_URL = os.environ.get("VAULT_URL", "http://vault:8200").rstrip("/")
 VAULT_TOKEN = os.environ.get("VAULT_TOKEN", "lakehouse-dev-root")
 SUPERSET_USER = os.environ.get("SUPERSET_ADMIN_USER", "admin")
 SUPERSET_PASSWORD = os.environ.get("SUPERSET_ADMIN_PASSWORD", "admin")
@@ -121,6 +125,52 @@ def minio_login():
     return token
 
 
+def vault_cluster_name():
+    """Ask Vault for the cluster name the UI uses to key its stored token."""
+    status, _, data = request(VAULT_URL + "/v1/sys/seal-status")
+    if status != 200:
+        raise RuntimeError(f"Vault seal-status answered HTTP {status}")
+    payload = json.loads(data.decode("utf-8"))
+    name = payload.get("cluster_name")
+    if not name:
+        raise RuntimeError("Vault seal-status has no cluster_name")
+    return name
+
+
+def vault_auto_login_page(cluster):
+    """HTML that stores the dev token where the Vault UI looks for it."""
+    token_data = {
+        "authMethodType": "token",
+        "authMountPath": "token",
+        "displayName": "root",
+        # Deliberately not ["root"]: the production UI deletes root tokens from
+        # localStorage on load. The real token is still sent as X-Vault-Token.
+        "policies": [],
+        "renewable": False,
+        "token": VAULT_TOKEN,
+        "ttl": None,
+        "tokenExpirationEpoch": None,
+        "userRootNamespace": "",
+    }
+    key = "vault-token\u2603" + cluster
+    script = (
+        "localStorage.setItem("
+        + json.dumps(key)
+        + ","
+        + json.dumps(json.dumps(token_data))
+        + ");"
+        + "localStorage.setItem('selectedAuth','token');"
+        + "window.location.replace('/ui/');"
+    )
+    return (
+        '<!doctype html><html><head><meta charset="utf-8">'
+        "<title>Opening Vault</title></head><body>"
+        "<p>Signing in to Vault...</p>"
+        "<script>" + script + "</script>"
+        "</body></html>"
+    )
+
+
 PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -162,8 +212,9 @@ PAGE = """<!doctype html>
   </div>
   <div class="card">
     <h2>Vault</h2>
-    <p>Dev mode. Token: <code>{vault_token}</code></p>
-    <a class="btn" href="http://localhost:8200/ui/" target="_blank" rel="noopener">Open Vault</a>
+    <p>Dev mode. Opens already signed in. Token: <code>{vault_token}</code></p>
+    <a class="btn" href="/login/vault" target="_blank" rel="noopener">Open Vault</a>
+    <a class="btn secondary" href="http://localhost:8200/ui/" target="_blank" rel="noopener">Plain UI</a>
     <button class="btn secondary" type="button" onclick="navigator.clipboard.writeText('{vault_token}')">Copy token</button>
   </div>
   <div class="card">
@@ -213,8 +264,60 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def proxy_to_vault(self, method):
+        """Forward /ui and /v1 requests to Vault, keeping the launchpad origin."""
+        parts = urllib.parse.urlsplit(VAULT_URL)
+        body = None
+        length = int(self.headers.get("Content-Length") or 0)
+        if length:
+            body = self.rfile.read(length)
+        headers = {}
+        for key, value in self.headers.items():
+            lower = key.lower()
+            if lower in ("host", "connection", "content-length", "accept-encoding"):
+                continue
+            headers[key] = value
+        # Vault's embedded UI only sends the HTML body when gzip is accepted.
+        headers["Accept-Encoding"] = "gzip"
+        headers["Host"] = parts.netloc
+        conn = http.client.HTTPConnection(parts.hostname, parts.port, timeout=30)
+        try:
+            conn.request(method, self.path, body=body, headers=headers)
+            response = conn.getresponse()
+            data = response.read()
+            self.send_response(response.status)
+            for key, value in response.getheaders():
+                lower = key.lower()
+                if lower in ("connection", "transfer-encoding", "content-length", "keep-alive"):
+                    continue
+                if lower == "location":
+                    for prefix in (VAULT_URL, "http://localhost:8200", "http://127.0.0.1:8200"):
+                        if value.startswith(prefix):
+                            value = value[len(prefix):] or "/"
+                self.send_header(key, value)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if method != "HEAD":
+                self.wfile.write(data)
+        finally:
+            conn.close()
+
+    def handle_vault_proxy(self, method):
+        path = self.path.split("?", 1)[0]
+        if path == "/ui" or path.startswith("/ui/") or path == "/v1" or path.startswith("/v1/"):
+            try:
+                return self.proxy_to_vault(method)
+            except Exception as error:
+                message = html.escape(str(error))
+                return self.send_html(
+                    f"<h1>Vault proxy failed</h1><p>{message}</p>", 502
+                )
+        return False
+
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if self.handle_vault_proxy("GET") is not False:
+            return
         try:
             if path == "/healthz":
                 return self.send_html("ok")
@@ -231,6 +334,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/login/minio":
                 token = minio_login()
                 return self.redirect_with_cookie("http://localhost:9001/browser", "token", token)
+            if path == "/login/vault":
+                return self.send_html(vault_auto_login_page(vault_cluster_name()))
         except Exception as error:
             message = html.escape(str(error))
             return self.send_html(
@@ -240,6 +345,42 @@ class Handler(BaseHTTPRequestHandler):
                 500,
             )
         self.send_html("<h1>Not found</h1>", 404)
+
+    def do_HEAD(self):
+        if self.handle_vault_proxy("HEAD") is not False:
+            return
+        self.send_response(404)
+        self.end_headers()
+
+    def do_POST(self):
+        if self.handle_vault_proxy("POST") is not False:
+            return
+        self.send_response(405)
+        self.end_headers()
+
+    def do_PUT(self):
+        if self.handle_vault_proxy("PUT") is not False:
+            return
+        self.send_response(405)
+        self.end_headers()
+
+    def do_PATCH(self):
+        if self.handle_vault_proxy("PATCH") is not False:
+            return
+        self.send_response(405)
+        self.end_headers()
+
+    def do_DELETE(self):
+        if self.handle_vault_proxy("DELETE") is not False:
+            return
+        self.send_response(405)
+        self.end_headers()
+
+    def do_LIST(self):
+        if self.handle_vault_proxy("LIST") is not False:
+            return
+        self.send_response(405)
+        self.end_headers()
 
 
 def main():

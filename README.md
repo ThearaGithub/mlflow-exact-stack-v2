@@ -48,7 +48,7 @@ catalog:
 | **Superset** | dashboards in a browser | 8088 |
 | **Airflow** | scheduled ETL: Iceberg → Trino → curated marts in Postgres | 8085 |
 | **Streamlit** | ad-hoc questions against the same Trino tables | 8501 |
-| **Launchpad** | one-click logins for Superset, Airflow and MinIO, plus links to every UI | 8070 |
+| **Launchpad** | one-click logins for Superset, Airflow, MinIO and Vault, plus links to every UI | 8070 |
 
 ```
 CSV -> Spark -> Iceberg (MinIO) -> Nessie catalog
@@ -85,8 +85,11 @@ load, and Superset needs a metadata store. One container, two databases
 The modern profile includes a small **launchpad** at <http://localhost:8070>.
 It logs the browser in to Superset, Airflow and MinIO with the demo accounts
 and opens the right page: `/login/superset`, `/login/airflow`, `/login/minio`.
-No password typing. Vault's web UI keeps its token in browser storage, so the
-launchpad shows the token with a Copy button for Vault instead. MLflow,
+Vault is served through the launchpad origin (`/ui/` and `/v1/` are proxied) and
+`/login/vault` seeds its browser token, so the Open Vault button lands signed in
+too. The Copy button still shows the token for the plain `localhost:8200` UI.
+Superset also signs in as admin automatically at `http://localhost:8088` when
+`SUPERSET_AUTO_LOGIN` is not `0` (see `conf/superset/superset_config.py`). MLflow,
 JupyterLab, Streamlit and Nessie need no login. The launchers open the launchpad
 and the auto-login pages for you. The helper holds only the well-known demo
 credentials and is for localhost use.
@@ -408,7 +411,7 @@ Streamlit, runs the Spark ingest job if the lakehouse has no Iceberg table yet,
 runs the `churn_marts` DAG once so the Postgres marts exist, seeds the Superset
 dashboard, and opens the tabs:
 
-- Launchpad: <http://localhost:8070> (one click logs you in to Superset, Airflow and MinIO)
+- Launchpad: <http://localhost:8070> (one click logs you in to Superset, Airflow, MinIO and Vault)
 - Superset: <http://localhost:8088> (`admin` / `admin`)
 - Streamlit: <http://localhost:8501>
 - Airflow: <http://localhost:8085> (`admin` / `admin`)
@@ -608,7 +611,7 @@ MLflow Exact Stack V2/
 ├── conf/trino/                 catalogs: iceberg (Nessie) + postgresql (federated)
 ├── conf/superset/              superset_config.py
 ├── setup/superset_bootstrap.py idempotent databases, datasets, 4 charts, dashboard
-├── setup/ui_login.py           launchpad on :8070, one-click logins for Superset, Airflow, MinIO
+├── setup/ui_login.py           launchpad on :8070, one-click logins for Superset, Airflow, MinIO, Vault
 ├── setup/postgres_init.sql     analytics + superset databases
 ├── apps/streamlit/app.py       ad-hoc Trino queries in a browser
 ├── dags/churn_marts.py         hourly Trino -> Postgres marts

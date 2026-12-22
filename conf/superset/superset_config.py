@@ -28,3 +28,33 @@ TALISMAN_ENABLED = False
 SESSION_COOKIE_SECURE = False
 SESSION_COOKIE_SAMESITE = "Lax"
 ENABLE_PROXY_FIX = True
+
+
+# Demo convenience: visiting Superset from localhost signs in as admin
+# automatically, so the launchpad and the plain http://localhost:8088 link both
+# land on the dashboard without typing credentials. Set SUPERSET_AUTO_LOGIN=0
+# to turn it off.
+def _demo_auto_login(app):
+    import os
+
+    if os.environ.get("SUPERSET_AUTO_LOGIN", "1") == "0":
+        return
+
+    from flask_login import current_user, login_user
+
+    @app.before_request
+    def auto_login_admin():
+        if current_user.is_authenticated:
+            return None
+        try:
+            from superset import security_manager
+
+            user = security_manager.find_user(username="admin")
+            if user is not None:
+                login_user(user)
+        except Exception:
+            pass
+        return None
+
+
+FLASK_APP_MUTATOR = _demo_auto_login
