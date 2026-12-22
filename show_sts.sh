@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux version of "Show STS.bat": temporary-credential demo on a live stack.
+# Linux version of "show_sts.bat": temporary-credential demo on a live stack.
 set -euo pipefail
 cd "$(dirname "$0")"
 

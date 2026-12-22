@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux launcher: same steps as "Modern Demo.bat".
+# Linux launcher: same steps as "start.bat".
 # Starts the modern profile, waits for the four UIs, loads the lakehouse when it
 # is empty, runs the churn_marts DAG once, seeds the Superset dashboard, and
 # opens the UIs when a desktop is available.

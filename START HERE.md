@@ -2,8 +2,8 @@
 
 Keep the whole folder together; every path is relative.
 
-- `Modern Demo.bat` starts the stack and opens the four UIs.
-- `Reset Demo.bat` wipes all Docker volumes and asks for confirmation.
+- `start.bat` starts the stack and opens the web UIs.
+- `reset.bat` wipes all Docker volumes and asks for confirmation.
 - On Linux, use `./start.sh`, `./reset.sh` and `./show_sts.sh`
   instead. They do the same steps. Add your user to the `docker` group first,
   then log out and in again.
@@ -20,7 +20,7 @@ Keep the whole folder together; every path is relative.
 
 On a fresh machine, skip this step. If Docker already has old volumes, either:
 
-- double-click `Reset Demo.bat` and type `Y`, or
+- double-click `reset.bat` and type `Y`, or
 - open PowerShell in this folder and run:
 
 ```powershell
@@ -28,14 +28,14 @@ docker compose --profile modern --profile stream down -v
 ```
 
 This wipes the MinIO data, the Nessie catalog, the MLflow database, the Postgres
-marts, the Airflow metadata and all Vault state. The next `Modern Demo.bat`
+marts, the Airflow metadata and all Vault state. The next `start.bat`
 rebuilds everything it can on its own: it runs the Spark ingest job whenever the
 `iceberg.lakehouse.churn_features` table is missing, so a reset no longer leaves
 the dashboards reading an empty lakehouse.
 
 ## 2. Start the stack
 
-Double-click `Modern Demo.bat`.
+Double-click `start.bat`.
 
 It starts Docker Desktop if needed, brings up Vault, MinIO, Nessie, MLflow,
 Spark/Jupyter, Trino, Postgres, Superset, Airflow and Streamlit, creates the
@@ -138,7 +138,7 @@ changing `C:\Users\<you>\.wslconfig`, run:
 wsl --shutdown
 ```
 
-Then restart Docker Desktop and run `Modern Demo.bat` again. If you only need the
+Then restart Docker Desktop and run `start.bat` again. If you only need the
 BI path, `docker stop lakehouse-exact-mlflow-1` frees about 1.4 GB.
 
 ## 9. Optional: the Kafka change stream
@@ -146,7 +146,7 @@ BI path, `docker stop lakehouse-exact-mlflow-1` frees about 1.4 GB.
 This follows the production drawing: events from the five owners go to Kafka,
 then into Iceberg. It is not part of the usual demo, and it does not run with
 the full modern profile on this laptop (too much memory). Start the stack with
-`Modern Demo.bat` first, then stop MLflow to free memory
+`start.bat` first, then stop MLflow to free memory
 (`docker stop lakehouse-exact-mlflow-1`); the Spark job needs Nessie, MinIO and
 Vault from that base stack.
 
@@ -186,7 +186,7 @@ docker compose --profile modern --profile stream down
 
 Wipe everything:
 
-- double-click `Reset Demo.bat`, or
+- double-click `reset.bat`, or
 - run `docker compose --profile modern --profile stream down -v`.
 
-`.env` survives, so the next `Modern Demo.bat` needs no setup again.
+`.env` survives, so the next `start.bat` needs no setup again.

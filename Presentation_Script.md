@@ -19,7 +19,7 @@ Total: about 7:00 with the security and new-tools slides. All four can join the 
 
 ## Before you present
 
-- Start the stack with `Modern Demo.bat`.
+- Start the stack with `start.bat`.
 - If you reset first, click **Run All** once in the notebook so MLflow has the two runs and the `v1` champion.
 - Superset seeds itself on start; there is no user or source to create by hand.
 - Put the deck in Presenter View, not Slideshow mode, if you want the notes on your screen.
@@ -129,7 +129,7 @@ The honest part: this is dev mode on a laptop, the MinIO admin pair is still a b
 
 Demo script.
 
-Double-click `Modern Demo.bat`: it starts Docker Desktop if needed, brings up the stack, waits for health, makes sure the two data versions are loaded, seeds the Superset dashboard, and opens the UIs. It does not open the deck - double-click it and press `Alt+F5`.
+Double-click `start.bat`: it starts Docker Desktop if needed, brings up the stack, waits for health, makes sure the two data versions are loaded, seeds the Superset dashboard, and opens the UIs. It does not open the deck - double-click it and press `Alt+F5`.
 
 If you reset first, MLflow starts empty: open Jupyter and **Run All** once to recreate the two runs and the `v1` champion; the saved outputs are refreshed.
 

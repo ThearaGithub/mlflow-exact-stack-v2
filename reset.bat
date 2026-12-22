@@ -7,5 +7,5 @@ choice /C YN /M "Continue with a full reset"
 if errorlevel 2 exit /b 0
 docker compose --profile modern --profile stream down -v --remove-orphans
 echo.
-echo Reset complete. Modern Demo.bat will build a fresh lakehouse.
+echo Reset complete. start.bat will build a fresh lakehouse.
 pause

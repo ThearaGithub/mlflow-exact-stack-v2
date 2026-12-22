@@ -6,7 +6,7 @@
 
 This is the deck for the second half of the service-to-service story. The Vault week
 covered *who* a service is. This one adds *how long* that identity may act, using the
-MinIO service-account demo behind `Show STS.bat`.
+MinIO service-account demo behind `show_sts.bat`.
 
 Everything below is spoken text. Anything in *italics* is a stage direction, not a line.
 
@@ -181,7 +181,7 @@ the line "Identity, then expiry, then a refusal — in that order, on screen."*
 >
 > The checks underneath are the actual order of events: sign in as itself, receive an
 > expiry, list the warehouse, get refused on `mlflow`, then revoke. If any step fails, the
-> script exits non-zero and `Show STS.bat` stops with a message instead of pretending it
+> script exits non-zero and `show_sts.bat` stops with a message instead of pretending it
 > worked.
 >
 > That last point is a design rule in this repo: a demo that fails quietly is worse than no
@@ -228,11 +228,11 @@ STS, one bootstrap secret, desktop only.*
 
 ## Slide 8 — 07 · Run it: "One command, or one double-click" (Sivchheng)
 
-*On screen: the `Show STS.bat` card with the Compose command and the `-e TTL` form, the
+*On screen: the `show_sts.bat` card with the Compose command and the `-e TTL` form, the
 five expected output lines, and the failure banner.*
 *Time: 0:25.*
 
-> On Windows, double-click **`Show STS.bat`**. It checks Docker and MinIO first, then runs
+> On Windows, double-click **`show_sts.bat`**. It checks Docker and MinIO first, then runs
 > the script in the pinned MinIO image — so there is no new image and nothing to install.
 >
 > From any Docker host, it is the Compose command on the left. And if you want a different
@@ -301,12 +301,12 @@ Yes. Same 2,500 rows, same Nessie `main`, same dashboard and model. The credenti
 changed; the data path did not.
 
 **"Can you run it now?"**
-Yes — `Show STS.bat` on Windows, or the Compose command on slide 8. It takes about twenty
+Yes — `show_sts.bat` on Windows, or the Compose command on slide 8. It takes about twenty
 seconds and it is read-only.
 
 **"Where is the code?"**
 `github.com/ThearaGithub/mlflow-exact-stack-v2` — the deck and this script are on `main`
-(merged 2026-12-05); the demo itself is `Show STS.bat` plus `setup/temp_creds_demo.sh`,
+(merged 2026-12-05); the demo itself is `show_sts.bat` plus `setup/temp_creds_demo.sh`,
 which have been on `main` since the Vault week.
 
 ---
@@ -314,7 +314,7 @@ which have been on `main` since the Vault week.
 ## Prep checklist
 
 1. Stack up and MinIO healthy: `docker compose ps` shows `minio` running.
-2. Run `Show STS.bat` once before the talk, so the 20-second output is familiar.
+2. Run `show_sts.bat` once before the talk, so the 20-second output is familiar.
 3. Confirm the deck opens on the presenting machine — Segoe UI and Consolas are the fonts.
 4. Keep `README.md` open at the "service-to-service" section for a live reference.
 5. Do not leave the issued credential lying around: the script revokes it, and the list
