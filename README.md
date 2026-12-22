@@ -426,7 +426,7 @@ sudo apt-get install docker.io docker-compose-v2
 sudo usermod -aG docker "$USER"
 ```
 
-Then run `./start.sh` from this folder. Use `./reset_demo.sh` for a full
+Then run `./start.sh` from this folder. Use `./reset.sh` for a full
 reset and `./show_sts.sh` for the temporary-credential demo. The scripts are the
 same steps as the three `.bat` files. If the folder is on an NTFS drive or
 another mount without execute permission and `./start.sh` says
@@ -508,7 +508,7 @@ version handle is the catalog commit.
 
 ## Reset
 
-Double-click **`Reset Demo.bat`** on Windows, or run **`./reset_demo.sh`** on
+Double-click **`Reset Demo.bat`** on Windows, or run **`./reset.sh`** on
 Linux. On a shell, run:
 
 ```bash
@@ -603,7 +603,7 @@ MLflow Exact Stack V2/
 ├── Reset Demo.bat              wipe all Docker volumes
 ├── Show STS.bat                temporary-credential demo against a live stack
 ├── start.sh              the same launcher for Linux
-├── reset_demo.sh               the same full reset for Linux
+├── reset.sh               the same full reset for Linux
 ├── show_sts.sh                 the same temporary-credential demo for Linux
 ├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership
 ├── architecture-Production architecture.drawio.png              target drawing, search and warehouse

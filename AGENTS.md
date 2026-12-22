@@ -13,7 +13,7 @@ There is no unit-test suite and no linter config. The Docker checks below are th
 "Reset Demo.bat"         # destructive: down -v on both profiles, wipes all 14 volumes
 "Show STS.bat"           # temporary-credential demo against a LIVE stack
 ./start.sh         # Linux launcher, same steps as Modern Demo.bat
-./reset_demo.sh          # Linux reset, same steps as Reset Demo.bat
+./reset.sh          # Linux reset, same steps as Reset Demo.bat
 ./show_sts.sh            # Linux temporary-credential demo, same as Show STS.bat
 
 docker compose --profile modern up -d --build
