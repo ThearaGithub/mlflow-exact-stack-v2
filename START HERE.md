@@ -4,7 +4,7 @@ Keep the whole folder together; every path is relative.
 
 - `Modern Demo.bat` starts the stack and opens the four UIs.
 - `Reset Demo.bat` wipes all Docker volumes and asks for confirmation.
-- On Linux, use `./start.sh`, `./reset_demo.sh` and `./show_sts.sh`
+- On Linux, use `./start.sh`, `./reset.sh` and `./show_sts.sh`
   instead. They do the same steps. Add your user to the `docker` group first,
   then log out and in again.
 
