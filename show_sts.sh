@@ -9,12 +9,12 @@ echo "============================================================"
 echo
 
 if ! docker info >/dev/null 2>&1; then
-  echo "Docker is not running. Start Docker, or run modern_demo.sh first."
+  echo "Docker is not running. Start Docker, or run start.sh first."
   exit 1
 fi
 
 if ! docker compose ps --services --status running | grep -qx minio; then
-  echo "MinIO is not running. Run modern_demo.sh first, then this file."
+  echo "MinIO is not running. Run start.sh first, then this file."
   exit 1
 fi
 
