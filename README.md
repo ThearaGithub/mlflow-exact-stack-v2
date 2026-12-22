@@ -646,7 +646,7 @@ MLflow Exact Stack V2/
 │   ├── MLflow_Exact_Stack_V2_Presentation.pptx   one slide: all stacks, both drawings, ten screenshots
 │   ├── Presentation_Script.md  speaker notes, demo route, Q&A
 │   ├── 1. Introduction to PRISM.pptx             paper intro
-│   ├── Lakehouse_Explainer.png one-image visual explainer (older stack)
+│   ├── Lakehouse_Explainer.png one-image visual explainer (current stack)
 │   ├── architecture-Microservices and source databases.drawio.png   target drawing, source ownership
 │   └── architecture-Production architecture.drawio.png              target drawing, search and warehouse
 └── README.md

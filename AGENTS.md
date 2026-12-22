@@ -110,7 +110,7 @@ Not built, so never describe it as existing: rotation, revocation beyond the dem
 
 Keep `setup/vault_init.sh`, `vault_fetch.sh`, `minio_provision.sh`, `temp_creds_demo.sh`, `superset_bootstrap.py`, `conf/trino/`, `conf/superset/`, `dags/churn_marts.py`, `apps/streamlit/app.py`, `show_sts.bat` and the `vault*`/`*-creds` services: they implement the requested Vault work and the four tools. If a task seems to require removing them, stop and ask; a stale clone can make them look absent, so check `git show origin/main:<path>` first.
 
-The Dremio + Tableau branch was removed on purpose on 2026-12-10 (owner's decision). Do not restore `Start Demo.bat`, `Tableau_Churn_Dashboard.twb`, `Tableau Driver/`, `setup/dremio_*.ps1` or a `dremio` profile. The one-slide deck and the script now say Trino/Superset; `presentation/Lakehouse_Explainer.png` still draws the old diagram, which is the one known mismatch. The separate `STS&Vault` deck was merged into the one-slide deck on 2026-12-22; do not recreate it as a second deck.
+The Dremio + Tableau branch was removed on purpose on 2026-12-10 (owner's decision). Do not restore `Start Demo.bat`, `Tableau_Churn_Dashboard.twb`, `Tableau Driver/`, `setup/dremio_*.ps1` or a `dremio` profile. The one-slide deck, the script and `presentation/Lakehouse_Explainer.png` now all say Trino/Superset, with Airflow, Streamlit and Vault shown in the explainer. The separate `STS&Vault` deck was merged into the one-slide deck on 2026-12-22; do not recreate it as a second deck.
 
 Do not auto-run the notebook and do not build a landing page: both were considered and rejected.
 
