@@ -71,5 +71,5 @@ echo "Airflow   http://localhost:8085   admin / admin"
 echo "Streamlit http://localhost:8501"
 echo "Trino     http://localhost:8080   trino CLI inside the container"
 echo
-echo "The DAG runs hourly; run it once now with:"
+echo "The DAG runs hourly; the launcher ran it once. To run it again:"
 echo "  docker compose --profile modern exec airflow airflow dags test churn_marts"

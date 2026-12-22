@@ -428,7 +428,10 @@ sudo usermod -aG docker "$USER"
 
 Then run `./modern_demo.sh` from this folder. Use `./reset_demo.sh` for a full
 reset and `./show_sts.sh` for the temporary-credential demo. The scripts are the
-same steps as the three `.bat` files.
+same steps as the three `.bat` files. If the folder is on an NTFS drive or
+another mount without execute permission and `./modern_demo.sh` says
+`Permission denied`, run `bash ./modern_demo.sh` instead (same for the other
+two scripts).
 
 ### Manual commands
 
