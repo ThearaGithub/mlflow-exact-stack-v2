@@ -211,9 +211,12 @@ sends a flat event (`event_id`, `source`, `op`, `record_id`, `event_ts`,
 `payload`). The Spark job also accepts the Debezium envelope, so a real
 connector can replace the producer on a topic.
 
-Start it:
+Start it with the base stack already running (`Modern Demo.bat`). On this
+laptop, stop MLflow first to free memory:
 
 ```bash
+# optional on this 8 GB laptop
+docker stop lakehouse-exact-mlflow-1
 docker compose --profile stream up -d --build kafka kafka-connect search-producer
 docker compose --profile stream exec spark spark-submit \
   --master "local[2]" \
@@ -426,10 +429,10 @@ docker compose exec -T spark bash -lc \
   "cd /workspace && jupyter nbconvert --to notebook --execute --inplace notebooks/lakehouse_mlflow.ipynb"
 
 # stop, keeping the data
-docker compose down
+docker compose --profile modern --profile stream down
 
 # wipe all volumes
-docker compose --profile modern down -v
+docker compose --profile modern --profile stream down -v
 ```
 
 `Modern Demo.bat` runs ingestion only when the `iceberg.lakehouse.churn_features`
@@ -490,12 +493,15 @@ version handle is the catalog commit.
 Double-click **`Reset Demo.bat`**, or run:
 
 ```bash
-docker compose --profile modern down -v
+docker compose --profile modern --profile stream down -v
 ```
 
+Both profiles are named on purpose: a plain `--profile modern down` leaves the
+Kafka containers running and keeps the `kafka-data` volume.
+
 This removes the MinIO data, the Nessie RocksDB store, the MLflow database and
-its S3 artifacts, the Postgres marts, the Airflow metadata and the seven Vault
-volumes (`approle-nessie`, `approle-mlflow`, `approle-trino`, `s3-creds-nessie`,
+its S3 artifacts, the Postgres marts, the Airflow metadata, the Kafka data and
+the seven Vault volumes (`approle-nessie`, `approle-mlflow`, `approle-trino`, `s3-creds-nessie`,
 `s3-creds-mlflow`, `s3-creds-trino`, `s3seed`); a stack created before these
 volumes existed can also leave an unused `vault-creds` volume, which `down -v`
 removes; Vault is in-memory and starts empty anyway. The notebook's saved

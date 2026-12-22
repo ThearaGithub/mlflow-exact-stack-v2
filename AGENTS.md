@@ -10,7 +10,7 @@ There is no unit-test suite and no linter config. The Docker checks below are th
 
 ```bash
 "Modern Demo.bat"        # Windows launcher: up --build, wait for UIs, ingest if the lakehouse is empty, seed Superset, open tabs
-"Reset Demo.bat"         # destructive: down -v, wipes all 13 volumes
+"Reset Demo.bat"         # destructive: down -v on both profiles, wipes all 14 volumes
 "Show STS.bat"           # temporary-credential demo against a LIVE stack
 
 docker compose --profile modern up -d --build
@@ -25,7 +25,7 @@ curl http://localhost:8083/connector-plugins                   # Debezium is rea
 docker compose --profile stream exec spark spark-submit --master "local[2]" \
   --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9 /workspace/jobs/kafka_to_iceberg.py
 
-docker compose --profile modern down -v --remove-orphans
+docker compose --profile modern --profile stream down -v --remove-orphans
 ```
 
 Two checks that prove more than reading files:
@@ -63,7 +63,7 @@ The two `architecture-*.drawio.png` files are the wider Autofik search target (E
 
 ## Rules that will bite
 
-- The stream profile is a separate memory mode: Kafka adds ~0.45 GB and the Spark streaming driver another ~0.7 GB. Stop MLflow (`docker stop lakehouse-exact-mlflow-1`) before the stream job on this laptop. Kafka keeps its data in the `kafka-data` volume.
+- The stream profile is a separate memory mode: Kafka adds ~0.45 GB and the Spark streaming driver another ~0.7 GB. Stop MLflow (`docker stop lakehouse-exact-mlflow-1`) before the stream job on this laptop. Kafka keeps its data in the `kafka-data` volume. The stream services build on the base stack (Nessie, MinIO, Vault, Spark), so start the stack with `Modern Demo.bat` first; `up -d kafka kafka-connect search-producer` alone does not start those. `down` without `--profile stream` leaves the Kafka containers running, and `down -v` without it keeps `kafka-data`; the reset and stop commands therefore name both profiles.
 - `kafka_to_iceberg.py` runs in the foreground (`awaitTermination`) and commits every 15 seconds; it does not exit on its own. Stop it with Ctrl+C. Progress is checkpointed under `/workspace/state/checkpoints/kafka_to_iceberg` (that path is gitignored), so a restart resumes rather than replaying. Trino is not in the stream profile, so reading the event tables needs the modern profile too.
 - Debezium's entrypoint overrides several `CONNECT_` vars from bare ones: set `BOOTSTRAP_SERVERS`, `GROUP_ID`, `CONFIG_STORAGE_TOPIC`, `OFFSET_STORAGE_TOPIC`, `STATUS_STORAGE_TOPIC`, `REST_HOST_NAME`, `ADVERTISED_HOST_NAME`, `HEAP_OPTS` bare, and replication factors as `CONNECT_*_REPLICATION_FACTOR=1` (the single broker rejects the default 3). Default Debezium topics are `<topic.prefix>.<schema>.<table>`, not the five bare owner names, so route them with RegexRouter or change `SOURCES`. `kafka_to_iceberg.py` normalizes both shapes: `source` from the Kafka topic, Debezium `c`/`u`/`d`/`r` mapped to `I`/`U`/`D`/`I`, `record_id` from `record_id`/`id`/`_id` in `after` then `before` then the Kafka key, `payload` from `after` then `before` (MongoDB `after` is a JSON string; its deletes have null `before` and `after` so payload is null and `record_id` comes from key `{"id":"..."}`), `event_ts` from `ts_ms`, and `event_id` from `topic-partition-offset`; the flat producer fields still take precedence. MySQL emits DDL events with no `op`, so they are filtered out. MongoDB needs a replica set, `mongodb.connection.string` with `?replicaSet=rs0`, `database.include.list` and `collection.include.list`, and no schema history topic. All five owner topics must exist before the Spark job starts, because the Kafka source fails with `UnknownTopicOrPartitionException` if any subscribed topic is missing; starting `search-producer` once creates them.
 - The Kafka connector comes from `--packages` at submit time, so the first run needs Maven and takes about a minute. The jars are cached in the container's Ivy cache afterwards. `spark-defaults.conf` is unchanged, so the notebook and `ingest.py` do not pay that cost.
